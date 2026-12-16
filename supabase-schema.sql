@@ -33,6 +33,11 @@ alter table public.favorites enable row level security;
 alter table public.calc_history enable row level security;
 alter table public.tool_state enable row level security;
 
+-- 允许登录用户访问表；真正能读写哪些行仍由下面的 RLS 策略限制。
+grant select, insert, update, delete
+  on public.favorites, public.calc_history, public.tool_state
+  to authenticated;
+
 -- favorites
 drop policy if exists "favorites_select_own" on public.favorites;
 create policy "favorites_select_own" on public.favorites

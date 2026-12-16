@@ -92,9 +92,15 @@
     function values() {
       const v = {};
       formEl.querySelectorAll('[data-key]').forEach(el => {
-        if (el.tagName === 'SELECT') v[el.dataset.key] = el.value;
-        else if (el.type === 'text') v[el.dataset.key] = el.value;
-        else v[el.dataset.key] = parseFloat(el.value);
+        if (el.tagName === 'SELECT') {
+          const raw = el.value;
+          const num = Number(raw);
+          v[el.dataset.key] = raw.trim() !== '' && Number.isFinite(num) ? num : raw;
+        } else if (el.type === 'text') {
+          v[el.dataset.key] = el.value;
+        } else {
+          v[el.dataset.key] = parseFloat(el.value);
+        }
       });
       return v;
     }
