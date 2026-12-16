@@ -112,14 +112,17 @@
     root.innerHTML = `
       <div class="account-head">
         <div>
-          <b>${esc(MC.user.email)}</b>
+          <div class="account-title-line">
+            <b>${esc(MC.user.email)}</b>
+            ${MC.isAdmin ? '<span class="role-badge super">👑 唯一超级管理员</span>' : ''}
+          </div>
           <span>收藏、历史和输入状态已开启云同步</span>
         </div>
         <button class="ghost-btn" id="logoutBtn" type="button">退出登录</button>
       </div>
       <div class="me-tabs">
-        <button type="button" data-tab="fav" class="active">我的收藏</button>
-        <button type="button" data-tab="history">计算历史</button>
+        <button type="button" data-tab="fav" class="${currentTab === 'fav' ? 'active' : ''}">我的收藏</button>
+        <button type="button" data-tab="history" class="${currentTab === 'history' ? 'active' : ''}">计算历史</button>
       </div>
       <div id="meContent" class="me-content">加载中……</div>`;
 

@@ -5,6 +5,7 @@
   const enabled = !!(window.supabase && cfg.supabaseUrl && cfg.supabaseAnonKey);
   let sb = null;
   let user = null;
+  let profile = null;
   let favSet = new Set();
   const authListeners = new Set();
 
@@ -17,8 +18,11 @@
       user = session && session.user ? session.user : null;
       if (user && window.mcIdentify) window.mcIdentify(user.id);
       emitAuth();
-      if (user) refreshFavorites();
-      else {
+      if (user) {
+        refreshFavorites();
+        refreshProfile();
+      } else {
+        profile = null;
         favSet = new Set();
         paintFavButtons();
       }
@@ -30,7 +34,7 @@
         user = data.user || null;
         if (user && window.mcIdentify) window.mcIdentify(user.id);
         emitAuth();
-        if (user) return refreshFavorites();
+        if (user) return Promise.all([refreshFavorites(), refreshProfile()]);
       }).catch(() => {})
     : Promise.resolve();
 
@@ -57,7 +61,8 @@
     const here = location.pathname.split('/').pop() + location.search;
     if (user) {
       const name = (user.email || '我的').split('@')[0];
-      slot.innerHTML = `<a class="account-link" href="me.html">★ ${escapeHtml(name)}</a>`;
+      const crown = profile && profile.role === 'super_admin' ? '👑' : '★';
+      slot.innerHTML = `<a class="account-link" href="me.html">${crown} ${escapeHtml(name)}</a>`;
     } else {
       const redirect = encodeURIComponent(here || 'index.html');
       slot.innerHTML = `<a class="account-link" href="me.html?redirect=${redirect}">登录 / 收藏同步</a>`;
@@ -106,6 +111,28 @@
     const e = new Error(hit ? hit[1] : msg);
     e.raw = msg;
     return e;
+  }
+
+  async function refreshProfile() {
+    if (!enabled || !user) {
+      profile = null;
+      renderBar();
+      return null;
+    }
+    const { data, error } = await sb
+      .from('profiles')
+      .select('email,role')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (error) {
+      profile = { email: user.email || '', role: 'user' };
+    } else {
+      profile = data || { email: user.email || '', role: 'user' };
+    }
+    emitAuth();
+    document.dispatchEvent(new CustomEvent('mc:profile-changed'));
+    return profile;
   }
 
   async function refreshFavorites() {
@@ -250,9 +277,12 @@
     enabled,
     ready,
     get user() { return user; },
+    get profile() { return profile; },
+    get role() { return profile && profile.role ? profile.role : 'user'; },
+    get isAdmin() { return profile && profile.role === 'super_admin'; },
     onAuthChange,
     signIn, signUp, signOut,
-    refreshFavorites, isFavorite, applyFavButtons: paintFavButtons, toggleFavorite,
+    refreshProfile, refreshFavorites, isFavorite, applyFavButtons: paintFavButtons, toggleFavorite,
     listFavorites, addHistory, listHistory, removeHistory,
     getState, saveStateDebounced
   };

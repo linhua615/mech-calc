@@ -535,7 +535,29 @@ table.data tbody tr:hover td { background: #f0f8ff; }
   border-bottom: 1px solid var(--line);
 }
 .account-head b { display: block; color: var(--ink); margin-bottom: 4px; }
-.account-head span { font-size: 13px; color: var(--muted); }
+.account-head > div > span { font-size: 13px; color: var(--muted); }
+.account-title-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+.account-title-line b { margin-bottom: 0; }
+.role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border: 1px solid #f59e0b;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fff7ed, #fef3c7);
+  color: #92400e;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.4;
+  box-shadow: 0 0 14px rgba(245, 158, 11, .18);
+}
 .ghost-btn, .danger-btn {
   font: inherit;
   cursor: pointer;
