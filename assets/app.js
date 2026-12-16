@@ -22,6 +22,10 @@
       <h1>${meta.title}</h1>
       <p>${meta.desc}</p>
       ${badge}
+      <div class="tool-actions">
+        <button class="fav-btn" type="button" data-fav="${id}" aria-pressed="false">☆ 收藏</button>
+        ${meta.kind === 'calc' ? '<button class="save-history-btn" id="saveHistory" type="button">保存本次结果</button>' : ''}
+      </div>
     </div>`;
 
   if (meta.kind === 'calc') {
@@ -39,10 +43,15 @@
 
   app.innerHTML = html;
 
-  if (meta.kind === 'calc') initCalc(id);
+  if (window.MC) {
+    MC.ready.then(() => MC.applyFavButtons(app));
+    document.addEventListener('mc:favorites-changed', () => MC.applyFavButtons(app));
+  }
+
+  if (meta.kind === 'calc') initCalc(id, meta);
   addFooter();
 
-  function initCalc(calcId) {
+  function initCalc(calcId, toolMeta) {
     const def = window.CALCS && window.CALCS[calcId];
     const formEl = document.getElementById('form');
     const formulaEl = document.getElementById('formula');
@@ -90,17 +99,23 @@
       return v;
     }
 
-    function render() {
-      let outputs = [];
-      try {
-        outputs = def.compute(values()) || [];
-      } catch (e) {
-        outputs = [{ label: '计算出错', value: '--' }];
+    let lastOutputs = [];
+
+    function formatOutput(o) {
+      if (typeof o.value === 'number' && isFinite(o.value)) {
+        return o.value.toFixed(o.digits === undefined ? 1 : o.digits);
       }
-      resultsEl.innerHTML = outputs.map(o => {
-        const val = (typeof o.value === 'number' && isFinite(o.value))
-          ? o.value.toFixed(o.digits === undefined ? 1 : o.digits)
-          : (o.value == null || o.value === '' ? '--' : o.value);
+      return (o.value == null || o.value === '') ? '--' : String(o.value);
+    }
+
+    function render() {
+      try {
+        lastOutputs = def.compute(values()) || [];
+      } catch (e) {
+        lastOutputs = [{ label: '计算出错', value: '--' }];
+      }
+      resultsEl.innerHTML = lastOutputs.map(o => {
+        const val = formatOutput(o);
         return `<div class="result${o.accent ? ' accent' : ''}">
           <span>${o.label}</span>
           <strong>${val}</strong><em>${o.unit || ''}</em>
@@ -108,9 +123,81 @@
       }).join('');
     }
 
-    formEl.addEventListener('input', render);
-    formEl.addEventListener('change', render);
+    function applyValues(saved) {
+      if (!saved || typeof saved !== 'object') return;
+      Object.entries(saved).forEach(([key, val]) => {
+        const el = formEl.querySelector(`[data-key="${key}"]`);
+        if (el && val != null) el.value = val;
+      });
+    }
+
+    let trackedUse = false;
+    function handleChange() {
+      render();
+      if (!trackedUse) {
+        trackedUse = true;
+        window.mcTrack && mcTrack('calc_use', { tool: calcId });
+      }
+      if (window.MC && MC.user) MC.saveStateDebounced(calcId, values());
+    }
+
+    formEl.addEventListener('input', handleChange);
+    formEl.addEventListener('change', handleChange);
     render();
+
+    const saveBtn = document.getElementById('saveHistory');
+    if (saveBtn) {
+      saveBtn.addEventListener('click', async () => {
+        if (!window.MC || !MC.enabled) {
+          location.href = 'me.html?setup=1';
+          return;
+        }
+        if (!MC.user) {
+          const back = encodeURIComponent(location.pathname.split('/').pop() + location.search);
+          location.href = `me.html?redirect=${back}`;
+          return;
+        }
+        const oldText = saveBtn.textContent;
+        saveBtn.disabled = true;
+        saveBtn.textContent = '保存中…';
+        try {
+          const summary = lastOutputs
+            .filter(o => o.value !== '--')
+            .slice(0, 4)
+            .map(o => `${o.label} ${formatOutput(o)}${o.unit ? ' ' + o.unit : ''}`)
+            .join('；');
+          await MC.addHistory({
+            tool_id: calcId,
+            title: toolMeta.title,
+            inputs: values(),
+            summary
+          });
+          saveBtn.textContent = '已保存 ✓';
+          window.mcTrack && mcTrack('history_save', { tool: calcId });
+          setTimeout(() => {
+            saveBtn.textContent = oldText;
+            saveBtn.disabled = false;
+          }, 1800);
+        } catch (e) {
+          saveBtn.disabled = false;
+          saveBtn.textContent = oldText;
+          alert('保存失败：' + (e.message || e));
+        }
+      });
+    }
+
+    if (window.MC) {
+      MC.ready.then(async () => {
+        if (!MC.user) return;
+        try {
+          const saved = await MC.getState(calcId);
+          if (saved) {
+            applyValues(saved);
+            render();
+          }
+        } catch (e) { /* 云端状态读取失败时使用默认值 */ }
+      });
+    }
   }
 
   function addFooter() {

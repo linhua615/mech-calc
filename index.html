@@ -10,6 +10,7 @@
   <meta property="og:description" content="轴径、齿轮、公差、轴承、螺栓等 21 个机械工具，免费免安装。">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://linhua615.github.io/mech-calc/assets/hero.jpg">
+  <script src="assets/config.js"></script>
   <script src="assets/track.js"></script>
   <link rel="stylesheet" href="assets/style.css">
 </head>
@@ -25,8 +26,9 @@
     </svg>
     <img class="hero-art" src="assets/hero.jpg" alt="机械臂与齿轮主视觉">
     <div class="hero-inner">
+      <div class="mc-bar" data-mc-bar></div>
       <h1>机械工具箱</h1>
-      <p>面向机械专业学生的常用计算、查表与选型辅助。纯前端运行，数据不上传。</p>
+      <p>面向机械专业学生的常用计算、查表与选型辅助。计算过程在浏览器完成；登录后可同步收藏与历史。</p>
       <input id="search" type="search" placeholder="搜索：齿轮、公差、螺栓、轴承……" autocomplete="off">
       <div class="hero-meta"><b id="count"></b> 个工具 · 持续更新中</div>
     </div>
@@ -47,6 +49,8 @@
   </footer>
 
   <script src="https://cn.vercount.one/js" defer></script>
+  <script src="assets/vendor/supabase.min.js"></script>
+  <script src="assets/auth.js"></script>
   <script src="assets/tools.js"></script>
   <script>
     window.mcTrack && mcTrack('home_view');
@@ -80,17 +84,21 @@
             <h2>${GROUP_TITLE[g] || g}</h2>
             <div class="grid">
               ${items.map(t => `
-                <a class="card" href="tool.html?id=${t.id}">
-                  <span class="corner tl"></span><span class="corner br"></span>
-                  <div class="card-top">
-                    <h3>${t.title}</h3>
-                    ${badge(t)}
-                  </div>
-                  <p>${t.desc}</p>
-                </a>`).join('')}
+                <div class="card">
+                  <a class="card-main" href="tool.html?id=${t.id}">
+                    <span class="corner tl"></span><span class="corner br"></span>
+                    <div class="card-top">
+                      <h3>${t.title}</h3>
+                      ${badge(t)}
+                    </div>
+                    <p>${t.desc}</p>
+                  </a>
+                  <button class="fav-btn" type="button" data-fav="${t.id}" aria-pressed="false" title="收藏并同步">☆</button>
+                </div>`).join('')}
             </div>
           </section>`;
       }).join('');
+      if (window.MC) MC.applyFavButtons(groupsEl);
     }
 
     let searchTimer;
@@ -101,6 +109,10 @@
       if (kw) searchTimer = setTimeout(() => window.mcTrack && mcTrack('search', { keyword: kw }), 800);
     });
     render('');
+    if (window.MC) {
+      MC.ready.then(() => MC.applyFavButtons());
+      document.addEventListener('mc:favorites-changed', () => MC.applyFavButtons());
+    }
   </script>
 </body>
 </html>

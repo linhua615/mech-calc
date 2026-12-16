@@ -1,10 +1,11 @@
 // 轻量统计事件层。
 // 1) 所有事件进入 window.dataLayer，可被 GTM/自建分析读取；
-// 2) 若配置 Microsoft Clarity 项目 ID，则同步为 Clarity 自定义事件；
-// 3) 想接 Umami/百度统计等，可在 mcTrack 里加自己的上报地址。
-window.MC_CONFIG = {
-  // 免费申请：https://clarity.microsoft.com → 新建项目 → 复制 Project ID 填到这里
-  clarityId: ''
+// 2) 配置 Microsoft Clarity 项目 ID 后，同步为 Clarity 自定义事件和标签；
+// 3) 配置 Supabase 后，登录用户的收藏/历史进入云数据库。
+window.MC_CONFIG = window.MC_CONFIG || {
+  clarityId: '',
+  supabaseUrl: '',
+  supabaseAnonKey: ''
 };
 
 window.dataLayer = window.dataLayer || [];
@@ -20,11 +21,30 @@ window.dataLayer = window.dataLayer || [];
   })(window, document, 'clarity', 'script', id);
 })();
 
+// 不把搜索词、邮箱、计算输入值等可能含个人信息的内容同步给第三方录屏。
+const CLARITY_BLOCKED_KEYS = new Set(['keyword', 'email', 'inputs', 'outputs']);
+
 window.mcTrack = function (eventName, props) {
   const payload = Object.assign({ event: eventName, ts: Date.now() }, props || {});
   window.dataLayer.push(payload);
   try {
-    if (typeof window.clarity === 'function') window.clarity('event', eventName);
+    if (typeof window.clarity === 'function') {
+      window.clarity('event', eventName);
+      if (props) {
+        Object.entries(props).slice(0, 8).forEach(([key, value]) => {
+          if (CLARITY_BLOCKED_KEYS.has(key) || value == null) return;
+          window.clarity('set', 'mc_' + key, String(value).slice(0, 100));
+        });
+      }
+    }
   } catch (e) { /* 统计失败不影响工具使用 */ }
-  // 如需自建埋点，可在此用 navigator.sendBeacon 上报 payload。
+};
+
+// 登录后只同步不可逆的用户 ID，不同步邮箱。
+window.mcIdentify = function (userId) {
+  try {
+    if (userId && typeof window.clarity === 'function') {
+      window.clarity('identify', String(userId).slice(0, 64));
+    }
+  } catch (e) { /* 忽略 */ }
 };
