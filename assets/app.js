@@ -211,6 +211,7 @@
     footer.className = 'footer';
     footer.innerHTML = `
       <p>所有结果仅用于学习、课程设计和结构初估，不能替代正式工程校核与现行标准。</p>
+      <p class="privacy-note">账号与云同步数据保存在 Supabase；访问统计使用 Vercount 与 Microsoft Clarity，自定义统计事件不包含密码、邮箱和计算输入。</p>
       <p style="margin-top:6px">
         <span id="busuanzi_container_site_pv" style="display:none">本站总访问 <b id="busuanzi_value_site_pv">--</b> 次</span>
         &nbsp;·&nbsp;
