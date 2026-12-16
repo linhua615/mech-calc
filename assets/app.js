@@ -11,6 +11,7 @@
   }
 
   document.title = meta.title + ' - 机械工具箱';
+  window.mcTrack && mcTrack('tool_view', { tool: id, kind: meta.kind });
   const badge = meta.kind === 'calc'
     ? '<span class="badge badge-calc">可计算</span>'
     : '<span class="badge badge-data">资料版 · 以现行标准为准</span>';

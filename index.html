@@ -4,15 +4,31 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>机械工具箱 - 机制学生的在线计算与查询</title>
+  <meta name="description" content="面向机械专业学生的免费在线工具：轴径、齿轮、公差配合、轴承、螺栓、螺纹等计算与查表。">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <meta property="og:title" content="机械工具箱 · 机制学生的在线计算与查询">
+  <meta property="og:description" content="轴径、齿轮、公差、轴承、螺栓等 21 个机械工具，免费免安装。">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://linhua615.github.io/mech-calc/assets/hero.jpg">
+  <script src="assets/track.js"></script>
   <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
   <header class="hero">
+    <svg class="gear-spin" style="left:-40px;top:-30px;width:170px" viewBox="0 0 64 64" fill="none" stroke="#7dd3fc" stroke-width="3">
+      <circle cx="32" cy="32" r="11"/><circle cx="32" cy="32" r="4"/>
+      <path d="M32 6v9M32 49v9M6 32h9M49 32h9M13.6 13.6l6.4 6.4M44 44l6.4 6.4M50.4 13.6L44 20M20 44l-6.4 6.4" stroke-linecap="round"/>
+    </svg>
+    <svg class="gear-spin g2" style="left:42%;bottom:-70px;width:150px" viewBox="0 0 64 64" fill="none" stroke="#f59e0b" stroke-width="3">
+      <circle cx="32" cy="32" r="11"/><circle cx="32" cy="32" r="4"/>
+      <path d="M32 6v9M32 49v9M6 32h9M49 32h9M13.6 13.6l6.4 6.4M44 44l6.4 6.4M50.4 13.6L44 20M20 44l-6.4 6.4" stroke-linecap="round"/>
+    </svg>
+    <img class="hero-art" src="assets/hero.jpg" alt="机械臂与齿轮主视觉">
     <div class="hero-inner">
       <h1>机械工具箱</h1>
       <p>面向机械专业学生的常用计算、查表与选型辅助。纯前端运行，数据不上传。</p>
       <input id="search" type="search" placeholder="搜索：齿轮、公差、螺栓、轴承……" autocomplete="off">
-      <div class="hero-meta"><span id="count"></span> 个工具 · 持续更新中</div>
+      <div class="hero-meta"><b id="count"></b> 个工具 · 持续更新中</div>
     </div>
   </header>
 
@@ -33,6 +49,7 @@
   <script src="https://cn.vercount.one/js" defer></script>
   <script src="assets/tools.js"></script>
   <script>
+    window.mcTrack && mcTrack('home_view');
     const groupsEl = document.getElementById('groups');
     const emptyEl = document.getElementById('empty');
     const searchEl = document.getElementById('search');
@@ -64,6 +81,7 @@
             <div class="grid">
               ${items.map(t => `
                 <a class="card" href="tool.html?id=${t.id}">
+                  <span class="corner tl"></span><span class="corner br"></span>
                   <div class="card-top">
                     <h3>${t.title}</h3>
                     ${badge(t)}
@@ -75,7 +93,13 @@
       }).join('');
     }
 
-    searchEl.addEventListener('input', e => render(e.target.value));
+    let searchTimer;
+    searchEl.addEventListener('input', e => {
+      render(e.target.value);
+      clearTimeout(searchTimer);
+      const kw = e.target.value.trim();
+      if (kw) searchTimer = setTimeout(() => window.mcTrack && mcTrack('search', { keyword: kw }), 800);
+    });
     render('');
   </script>
 </body>

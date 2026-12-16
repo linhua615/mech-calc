@@ -154,7 +154,10 @@ window.CALCS = {
   bearing: {
     formula: 'L10 = (C/P)^ε（百万转）；Lh = 10⁶/(60n)·L10。',
     fields: [
-      { key: 'C', label: '基本额定动载荷 C', unit: 'kN', value: 25 },
+      { key: 'model', label: '从 62 系列带入额定载荷', type: 'select', value: 'custom', options:
+        [['custom', '手动输入 C']].concat(Object.keys(window.BEARING_62 || {}).map(k => [k, k]))
+      },
+      { key: 'C', label: '基本额定动载荷 C（选手动时生效）', unit: 'kN', value: 25 },
       { key: 'P', label: '当量动载荷 P', unit: 'kN', value: 5 },
       { key: 'n', label: '转速 n', unit: 'r/min', value: 1450 },
       { key: 'eps', label: '轴承类型（寿命指数）', type: 'select', value: 3, options: [
@@ -163,14 +166,23 @@ window.CALCS = {
     ],
     compute(v) {
       if (!(v.P > 0) || !(v.n > 0)) return [];
-      const L10 = (v.C / v.P) ** v.eps;
+      let C = v.C;
+      let model = null;
+      if (v.model && v.model !== 'custom' && window.BEARING_62 && window.BEARING_62[v.model]) {
+        C = window.BEARING_62[v.model][3];
+        model = v.model;
+      }
+      const L10 = (C / v.P) ** v.eps;
       const Lh = 1e6 / (60 * v.n) * L10;
-      return [
+      const out = [];
+      if (model) out.push({ label: '选用型号', value: model + '（C=' + C + ' kN）', digits: 0 });
+      out.push(
         { label: '额定寿命 L10', value: L10, unit: '10⁶ 转', digits: 1 },
         { label: '额定寿命 Lh', value: Lh, unit: '小时', accent: true, digits: 0 }
-      ];
+      );
+      return out;
     },
-    note: '未计入温度系数、载荷系数、可靠性修正和润滑寿命修正；P 需按径向/轴向载荷及 X、Y 系数计算。'
+    note: '选择 62 系列型号后自动采用样本 C 值（Timken 摘录，不同厂家略有差异）；未计入温度、载荷、可靠性和润滑修正，P 需按 X、Y 系数计算。'
   },
 
   spring: {
@@ -368,15 +380,9 @@ window.CALCS = {
       else if (boreCode === 3) d = 17;
       else d = boreCode * 5;
 
-      // 62 系列外形尺寸（d×D×B），来源：主流轴承厂样本。
-      const S62 = {
-        '6200': [10, 30, 9], '6201': [12, 32, 10], '6202': [15, 35, 11],
-        '6203': [17, 40, 12], '6204': [20, 47, 14], '6205': [25, 52, 15],
-        '6206': [30, 62, 16], '6207': [35, 72, 17], '6208': [40, 80, 18],
-        '6209': [45, 85, 19], '6210': [50, 90, 20]
-      };
+      // 62 系列尺寸与额定载荷统一放在 data-bearings.js。
       const base = m[0];
-      const dim = S62[base];
+      const dim = (window.BEARING_62 || {})[base];
 
       const suffix = [];
       if (/2RS|DDU|LLU/.test(raw)) suffix.push('接触式橡胶密封圈（双侧）');
@@ -393,12 +399,14 @@ window.CALCS = {
       if (dim) {
         out.push({ label: '外径 D', value: dim[1], unit: 'mm', digits: 0 });
         out.push({ label: '宽度 B', value: dim[2], unit: 'mm', digits: 0 });
+        out.push({ label: '动载荷 C', value: dim[3], unit: 'kN', digits: 1 });
+        out.push({ label: '静载荷 C₀', value: dim[4], unit: 'kN', digits: 1 });
       } else {
         out.push({ label: '外形尺寸', value: '查样本', digits: 0 });
       }
       out.push({ label: '后缀含义', value: suffix.length ? suffix.join('；') : '无常见后缀', digits: 0 });
       return out;
     },
-    note: '尺寸表仅收录最常用的 6200～6210；额定动载荷、极限转速和配合公差请查具体厂家样本。内径代号规则适用于内径 20～480 mm 的常用轴承，微型/重型及非标型号另有规定。'
+    note: '数据为 6200～6211 的尺寸与额定载荷摘录（Timken 样本，厂家间略有差异）；极限转速和配合公差请查具体样本。内径代号规则适用于常用轴承，微型/重型及非标型号另有规定。'
   }
 };
