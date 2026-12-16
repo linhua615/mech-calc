@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>轴径初步估算 - 机械工具箱</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Microsoft YaHei", system-ui, sans-serif;
+      background: #f4f6f8;
+      color: #1f2933;
+      padding: 24px 16px;
+    }
+    .card {
+      max-width: 520px;
+      margin: 0 auto;
+      background: #fff;
+      border-radius: 14px;
+      padding: 28px;
+      box-shadow: 0 8px 24px rgba(31, 41, 51, 0.08);
+    }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    .sub { margin: 0 0 22px; color: #7b8794; font-size: 14px; }
+    label { display: block; font-size: 14px; margin-bottom: 16px; }
+    input, select {
+      width: 100%;
+      margin-top: 6px;
+      padding: 10px 12px;
+      font-size: 16px;
+      border: 1px solid #cbd2d9;
+      border-radius: 8px;
+      background: #fff;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+    button {
+      width: 100%;
+      padding: 12px;
+      font-size: 16px;
+      border: none;
+      border-radius: 8px;
+      background: #2563eb;
+      color: #fff;
+      cursor: pointer;
+    }
+    button:hover { background: #1d4ed8; }
+    .result {
+      margin-top: 22px;
+      border-top: 1px dashed #cbd2d9;
+      padding-top: 18px;
+    }
+    .result div {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 8px 0;
+      font-size: 15px;
+    }
+    .result strong { font-size: 22px; color: #2563eb; }
+    .result .final strong { color: #dc2626; }
+    .note {
+      margin-top: 18px;
+      font-size: 12px;
+      line-height: 1.7;
+      color: #7b8794;
+      background: #f4f6f8;
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>轴径初步估算</h1>
+    <p class="sub">按扭转强度估算最小轴径（教学初估用）</p>
+
+    <label>传递功率 P（kW）
+      <input id="power" type="number" value="7.5" min="0" step="0.1">
+    </label>
+
+    <label>转速 n（r/min）
+      <input id="speed" type="number" value="960" min="0" step="1">
+    </label>
+
+    <label>轴的材料
+      <select id="material">
+        <option value="145">Q235 / 20钢（A0 约 135～160，取 145）</option>
+        <option value="125">35钢（A0 约 118～135，取 125）</option>
+        <option value="112" selected>45钢（A0 约 107～118，取 112）</option>
+        <option value="102">40Cr / 35SiMn（A0 约 98～107，取 102）</option>
+      </select>
+    </label>
+
+    <label>轴上键槽数量
+      <select id="keyway">
+        <option value="0" selected>0 个</option>
+        <option value="0.03">1 个（直径增大 3%）</option>
+        <option value="0.07">2 个（直径增大 7%）</option>
+      </select>
+    </label>
+
+    <button id="calcBtn" type="button">重新计算</button>
+
+    <section class="result">
+      <div><span>理论最小直径</span><strong id="d0">--</strong><span>mm</span></div>
+      <div><span>考虑键槽后</span><strong id="d1">--</strong><span>mm</span></div>
+      <div class="final"><span>建议取值（向上取整）</span><strong id="d2">--</strong><span>mm</span></div>
+    </section>
+
+    <p class="note">
+      公式：d ≥ A0 × ³√(P / n)。A0 为与材料有关的系数，取值参考教材范围的中值；
+      有一个键槽时直径约增大 3%，两个键槽约增大 7%。
+      本结果仅用于结构设计前的初步估算，不能替代弯扭合成强度校核、刚度校核和标准直径圆整。
+    </p>
+  </main>
+
+  <script>
+    // 拿到页面上的输入框和结果显示元素
+    const powerEl = document.getElementById('power');
+    const speedEl = document.getElementById('speed');
+    const materialEl = document.getElementById('material');
+    const keywayEl = document.getElementById('keyway');
+    const d0El = document.getElementById('d0');
+    const d1El = document.getElementById('d1');
+    const d2El = document.getElementById('d2');
+
+    function calculate() {
+      const P = parseFloat(powerEl.value);   // 功率，kW
+      const n = parseFloat(speedEl.value);   // 转速，r/min
+      const A0 = parseFloat(materialEl.value);
+      const keyFactor = parseFloat(keywayEl.value);
+
+      // 输入不合法时不计算
+      if (!(P > 0) || !(n > 0)) {
+        d0El.textContent = '--';
+        d1El.textContent = '--';
+        d2El.textContent = '--';
+        return;
+      }
+
+      // 核心公式：d0 = A0 * (P/n) 的立方根
+      const d0 = A0 * Math.cbrt(P / n);
+      const d1 = d0 * (1 + keyFactor);
+      const d2 = Math.ceil(d1); // 向上取整，实际还要按标准直径系列圆整
+
+      d0El.textContent = d0.toFixed(1);
+      d1El.textContent = d1.toFixed(1);
+      d2El.textContent = d2;
+    }
+
+    // 任何一个输入变化就自动重算，按钮也可以点
+    [powerEl, speedEl, materialEl, keywayEl].forEach(el => {
+      el.addEventListener('input', calculate);
+      el.addEventListener('change', calculate);
+    });
+    document.getElementById('calcBtn').addEventListener('click', calculate);
+
+    calculate(); // 页面打开时先算一次
+  </script>
+</body>
+</html>
