@@ -5,6 +5,6 @@
 // Clarity: https://clarity.microsoft.com → 新建项目 → Project ID
 window.MC_CONFIG = {
   clarityId: '',
-  supabaseUrl: '',
-  supabaseAnonKey: ''
+  supabaseUrl: 'https://njmqfkjewpfyegitigsi.supabase.co',
+  supabaseAnonKey: 'sb_publishable_LaJnlYdUIeh4BDL1eWxswQ_SC7XFPaj'
 };
