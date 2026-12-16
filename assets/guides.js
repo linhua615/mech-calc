@@ -1,7 +1,7 @@
 // 查询与选型类页面内容。表格为常用摘录，正式设计以现行国标和厂家样本为准。
 window.GUIDES = {
 
-  fits: `
+  fit: `
     <span class="tag-warn">常用配合摘录，具体公差值请查 GB/T 1800、GB/T 1801。</span>
     <h3>基孔制常用配合怎么选</h3>
     <div class="table-wrap"><table class="data">
