@@ -6,6 +6,7 @@
 
   if (!meta) {
     app.innerHTML = '<a class="back" href="index.html">← 返回首页</a><div class="panel"><h1>没有这个工具</h1><p>它可能还在开发中。</p></div>';
+    addFooter();
     return;
   }
 
@@ -29,7 +30,8 @@
       </section>
       <div class="formula" id="formula"></div>
       <div class="results" id="results"></div>
-      <div class="note" id="note"></div>`;
+      <div class="note" id="note"></div>
+      <div id="guideExtra"></div>`;
   } else {
     html += `<section class="panel guide">${(window.GUIDES && window.GUIDES[id]) || '<p>资料整理中，敬请期待。</p>'}</section>`;
   }
@@ -37,6 +39,7 @@
   app.innerHTML = html;
 
   if (meta.kind === 'calc') initCalc(id);
+  addFooter();
 
   function initCalc(calcId) {
     const def = window.CALCS && window.CALCS[calcId];
@@ -44,6 +47,7 @@
     const formulaEl = document.getElementById('formula');
     const resultsEl = document.getElementById('results');
     const noteEl = document.getElementById('note');
+    const guideEl = document.getElementById('guideExtra');
 
     if (!def) {
       formEl.innerHTML = '<p>计算定义缺失。</p>';
@@ -52,6 +56,9 @@
 
     formulaEl.textContent = def.formula || '';
     noteEl.innerHTML = def.note || '';
+    if (window.GUIDES && window.GUIDES[calcId]) {
+      guideEl.innerHTML = `<section class="panel guide">${window.GUIDES[calcId]}</section>`;
+    }
 
     formEl.innerHTML = def.fields.map(f => {
       const unit = f.unit ? ` <i>(${f.unit})</i>` : '';
@@ -65,7 +72,8 @@
             return `<option value="${v}"${selected}>${t}</option>`;
           }).join('') + `</select>`;
       } else {
-        input = `<input data-key="${f.key}" type="number" value="${f.value}"
+        const inputType = f.type === 'text' ? 'text' : 'number';
+        input = `<input data-key="${f.key}" type="${inputType}" value="${f.value}"
           min="${f.min === undefined ? '' : f.min}" step="${f.step === undefined ? 'any' : f.step}">`;
       }
       return `<div class="field"><label>${f.label}${unit}${input}</label></div>`;
@@ -74,7 +82,9 @@
     function values() {
       const v = {};
       formEl.querySelectorAll('[data-key]').forEach(el => {
-        v[el.dataset.key] = el.type === 'select-one' ? el.value : parseFloat(el.value);
+        if (el.tagName === 'SELECT') v[el.dataset.key] = el.value;
+        else if (el.type === 'text') v[el.dataset.key] = el.value;
+        else v[el.dataset.key] = parseFloat(el.value);
       });
       return v;
     }
@@ -100,5 +110,26 @@
     formEl.addEventListener('input', render);
     formEl.addEventListener('change', render);
     render();
+  }
+
+  function addFooter() {
+    const footer = document.createElement('footer');
+    footer.className = 'footer';
+    footer.innerHTML = `
+      <p>所有结果仅用于学习、课程设计和结构初估，不能替代正式工程校核与现行标准。</p>
+      <p style="margin-top:6px">
+        <span id="busuanzi_container_site_pv" style="display:none">本站总访问 <b id="busuanzi_value_site_pv">--</b> 次</span>
+        &nbsp;·&nbsp;
+        <span id="busuanzi_container_site_uv" style="display:none">访客 <b id="busuanzi_value_site_uv">--</b> 人</span>
+      </p>`;
+    app.appendChild(footer);
+
+    if (!window.__counterLoaded) {
+      window.__counterLoaded = true;
+      const s = document.createElement('script');
+      s.src = 'https://cn.vercount.one/js';
+      s.defer = true;
+      document.body.appendChild(s);
+    }
   }
 })();
