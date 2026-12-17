@@ -1285,3 +1285,256 @@ body::after {
   body::before, .hero::before, .hero-art, .group h2::after,
   .tool-card, .result { animation: none !important; }
 }
+
+/* ============================================================
+   学科分区背景增强：首页卡片 + 工具详情控制台
+   ============================================================ */
+:root {
+  --domain-hex: #22d3ee;
+  --domain-rgb: 34, 211, 238;
+}
+
+body[data-domain="材力"] { --domain-hex: #38bdf8; --domain-rgb: 56, 189, 248; }
+body[data-domain="机设"] { --domain-hex: #a78bfa; --domain-rgb: 167, 139, 250; }
+body[data-domain="流体"] { --domain-hex: #2dd4bf; --domain-rgb: 45, 212, 191; }
+body[data-domain="热工"] { --domain-hex: #fb923c; --domain-rgb: 251, 146, 60; }
+body[data-domain="电工"] { --domain-hex: #facc15; --domain-rgb: 250, 204, 21; }
+body[data-domain="mech"] { --domain-hex: #22d3ee; --domain-rgb: 34, 211, 238; }
+body[data-domain="data"] { --domain-hex: #fbbf24; --domain-rgb: 251, 191, 36; }
+body[data-domain="unknown"] { --domain-hex: #818cf8; --domain-rgb: 129, 140, 248; }
+
+body[data-page="tool"] {
+  background:
+    radial-gradient(900px 540px at 88% -12%, rgba(var(--domain-rgb), .18), transparent 62%),
+    radial-gradient(720px 520px at -12% 20%, rgba(79, 70, 229, .13), transparent 60%),
+    radial-gradient(680px 520px at 50% 112%, rgba(var(--domain-rgb), .08), transparent 62%),
+    linear-gradient(180deg, #07111f 0%, #081525 46%, #06101e 100%);
+  background-attachment: fixed;
+}
+
+body[data-page="tool"]::before {
+  opacity: .58;
+  background-size: 30px 30px;
+}
+
+/* ---------- 首页卡片：学科辉光 + 斜纹底 ---------- */
+.tool-card {
+  --accent-rgb: 34, 211, 238;
+  background:
+    radial-gradient(280px 150px at 100% 0, rgba(var(--accent-rgb), .17), transparent 68%),
+    repeating-linear-gradient(135deg, rgba(255,255,255,.024) 0 1px, transparent 1px 14px),
+    linear-gradient(155deg, rgba(18, 38, 64, .90) 0%, rgba(8, 20, 38, .94) 58%, rgba(7, 16, 30, .96) 100%);
+}
+
+.tool-card[data-domain="材力"] { --accent: #38bdf8; --accent-rgb: 56, 189, 248; }
+.tool-card[data-domain="机设"] { --accent: #a78bfa; --accent-rgb: 167, 139, 250; }
+.tool-card[data-domain="流体"] { --accent: #2dd4bf; --accent-rgb: 45, 212, 191; }
+.tool-card[data-domain="热工"] { --accent: #fb923c; --accent-rgb: 251, 146, 60; }
+.tool-card[data-domain="电工"] { --accent: #facc15; --accent-rgb: 250, 204, 21; }
+.tool-card[data-domain="DATA"] { --accent: #fbbf24; --accent-rgb: 251, 191, 36; }
+
+.card-scan {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.card-scan::before {
+  content: "";
+  position: absolute;
+  top: -30%;
+  bottom: -30%;
+  left: 0;
+  width: 42%;
+  background: linear-gradient(100deg, transparent, rgba(var(--accent-rgb), .13), transparent);
+  transform: translateX(-180%) skewX(-18deg);
+}
+.tool-card:hover .card-scan::before {
+  animation: cardScan .85s ease;
+}
+@keyframes cardScan {
+  from { transform: translateX(-180%) skewX(-18deg); }
+  to { transform: translateX(360%) skewX(-18deg); }
+}
+
+/* ---------- 详情页头部：从“裸标题”变成任务控制台 ---------- */
+.tool-head {
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 18px;
+  padding: 23px 25px 21px;
+  border: 1px solid rgba(var(--domain-rgb), .28);
+  border-radius: 20px;
+  background:
+    linear-gradient(118deg, rgba(8, 22, 41, .97) 0%, rgba(9, 25, 47, .90) 52%, rgba(var(--domain-rgb), .11) 100%),
+    repeating-linear-gradient(115deg, rgba(255,255,255,.026) 0 1px, transparent 1px 17px);
+  box-shadow:
+    0 22px 54px rgba(0,0,0,.30),
+    inset 0 1px 0 rgba(255,255,255,.06),
+    0 0 34px rgba(var(--domain-rgb), .08);
+}
+
+.tool-head > *:not(.tool-head-glow) {
+  position: relative;
+  z-index: 1;
+}
+
+.tool-head-glow {
+  position: absolute;
+  z-index: 0;
+  right: -90px;
+  top: -120px;
+  width: 330px;
+  height: 330px;
+  pointer-events: none;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(var(--domain-rgb), .20), transparent 68%);
+  filter: blur(4px);
+}
+
+.tool-head::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 3px;
+  background: linear-gradient(90deg, var(--domain-hex), rgba(var(--domain-rgb), .12) 58%, transparent);
+  box-shadow: 0 0 16px rgba(var(--domain-rgb), .7);
+}
+
+.tool-head::after {
+  content: attr(data-domain);
+  position: absolute;
+  z-index: 0;
+  right: 18px;
+  bottom: -18px;
+  font-size: clamp(54px, 9vw, 92px);
+  line-height: 1;
+  font-weight: 900;
+  letter-spacing: .08em;
+  color: rgba(var(--domain-rgb), .075);
+  pointer-events: none;
+  user-select: none;
+}
+
+.tool-head h1 {
+  margin-top: 4px;
+  text-shadow: 0 0 26px rgba(var(--domain-rgb), .22);
+}
+
+.tool-head .badge {
+  border-color: rgba(var(--domain-rgb), .36);
+  color: var(--domain-hex);
+  background: rgba(var(--domain-rgb), .12);
+}
+
+/* ---------- 参数区 / 公式 / 结果区统一学科光色 ---------- */
+.calc-input-panel {
+  background:
+    radial-gradient(520px 240px at 100% 0, rgba(var(--domain-rgb), .08), transparent 70%),
+    repeating-linear-gradient(135deg, rgba(255,255,255,.018) 0 1px, transparent 1px 15px),
+    linear-gradient(155deg, rgba(17, 37, 63, .95), rgba(8, 20, 38, .95));
+  border-color: rgba(var(--domain-rgb), .25);
+}
+.calc-input-panel::before {
+  border-color: var(--domain-hex);
+  filter: drop-shadow(0 0 6px rgba(var(--domain-rgb), .65));
+}
+.calc-input-panel::after {
+  border-color: #818cf8;
+}
+
+.panel-title i {
+  background: var(--domain-hex);
+  box-shadow: 0 0 12px rgba(var(--domain-rgb), .85);
+}
+.panel-title small {
+  color: rgba(var(--domain-rgb), .66);
+}
+.panel-title {
+  border-bottom-color: rgba(var(--domain-rgb), .16);
+}
+
+.calc-input-panel .field input:focus,
+.calc-input-panel .field select:focus {
+  border-color: var(--domain-hex);
+  box-shadow: 0 0 0 4px rgba(var(--domain-rgb), .13), 0 0 22px rgba(var(--domain-rgb), .08);
+}
+
+.hud-label {
+  color: var(--domain-hex);
+}
+.hud-label::after {
+  background: linear-gradient(90deg, rgba(var(--domain-rgb), .46), transparent);
+}
+
+.formula {
+  border-color: rgba(var(--domain-rgb), .26);
+  box-shadow:
+    inset 0 0 30px rgba(var(--domain-rgb), .055),
+    0 14px 34px rgba(0,0,0,.22);
+}
+.formula::before {
+  color: rgba(var(--domain-rgb), .10);
+}
+
+.results {
+  position: relative;
+  padding: 14px;
+  border: 1px solid rgba(var(--domain-rgb), .14);
+  border-radius: 20px;
+  background:
+    radial-gradient(460px 230px at 100% 0, rgba(var(--domain-rgb), .09), transparent 70%),
+    linear-gradient(180deg, rgba(4, 13, 26, .54), rgba(7, 18, 34, .34));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.035);
+}
+
+.result {
+  border-color: rgba(var(--domain-rgb), .20);
+}
+.result::before {
+  background: linear-gradient(90deg, rgba(var(--domain-rgb), .82), transparent 72%);
+}
+.result:hover {
+  border-color: rgba(var(--domain-rgb), .46);
+  box-shadow:
+    0 20px 42px rgba(0,0,0,.32),
+    0 0 24px rgba(var(--domain-rgb), .11);
+}
+.result strong {
+  text-shadow: 0 0 18px rgba(var(--domain-rgb), .22);
+}
+.result em {
+  color: var(--domain-hex);
+}
+.result-corner {
+  border-right-color: rgba(var(--domain-rgb), .46);
+  border-bottom-color: rgba(var(--domain-rgb), .46);
+}
+
+/* 重点结果仍保留金色优先级，不被学科色覆盖 */
+.result.accent {
+  border-color: rgba(251, 191, 36, .42);
+}
+.result.accent::before {
+  background: linear-gradient(90deg, rgba(251,191,36,.95), transparent 72%);
+}
+.result.accent em { color: #fbbf24; }
+.result.accent .result-corner { border-color: rgba(251,191,36,.55); }
+
+.note {
+  border-color: rgba(var(--domain-rgb), .20);
+}
+
+@media (max-width: 560px) {
+  .tool-head { padding: 19px 17px 17px; border-radius: 17px; }
+  .tool-head::after { right: 10px; bottom: -10px; }
+  .results { padding: 10px; border-radius: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-scan::before { animation: none !important; }
+}

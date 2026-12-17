@@ -4,6 +4,11 @@
   const id = new URLSearchParams(location.search).get('id');
   const meta = (window.TOOLS || []).find(t => t.id === id);
 
+  document.body.dataset.page = 'tool';
+  document.body.dataset.domain = meta
+    ? (meta.domain || (meta.kind === 'calc' ? 'mech' : 'data'))
+    : 'unknown';
+
   if (!meta) {
     app.innerHTML = '<a class="back" href="index.html">← 返回首页</a><div class="panel"><h1>没有这个工具</h1><p>它可能还在开发中。</p></div>';
     addFooter();
@@ -18,7 +23,8 @@
 
   let html = `
     <a class="back" href="index.html">← 返回全部工具</a>
-    <div class="tool-head">
+    <div class="tool-head" data-domain="${meta.domain || (meta.kind === 'calc' ? 'MECH' : 'DATA')}">
+      <div class="tool-head-glow" aria-hidden="true"></div>
       <h1>${meta.title}</h1>
       <p>${meta.desc}</p>
       ${badge}
