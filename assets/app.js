@@ -24,7 +24,7 @@
       ${badge}
       <div class="tool-actions">
         <button class="fav-btn" type="button" data-fav="${id}" aria-pressed="false">☆ 收藏</button>
-        ${meta.kind === 'calc' ? '<button class="save-history-btn" id="saveHistory" type="button">保存本次结果</button>' : ''}
+        ${meta.kind === 'calc' ? '<button class="save-history-btn" id="saveHistory" type="button">保存结果</button><button class="pdf-btn" id="exportPdf" type="button">导出 PDF</button>' : ''}
       </div>
     </div>`;
 
@@ -197,6 +197,119 @@
           alert('保存失败：' + (e.message || e));
         }
       });
+    }
+
+    const pdfBtn = document.getElementById('exportPdf');
+    if (pdfBtn) {
+      pdfBtn.addEventListener('click', () => {
+        const oldText = pdfBtn.textContent;
+        pdfBtn.disabled = true;
+        pdfBtn.textContent = '生成中…';
+        try {
+          exportPdfReport();
+          window.mcTrack && mcTrack('pdf_export', { tool: calcId });
+        } catch (e) {
+          alert('导出失败：' + (e.message || e));
+        } finally {
+          setTimeout(() => {
+            pdfBtn.disabled = false;
+            pdfBtn.textContent = oldText;
+          }, 700);
+        }
+      });
+    }
+
+    function exportPdfReport() {
+      const escHtml = s => String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+      const inputRows = def.fields.map(f => {
+        const el = formEl.querySelector(`[data-key="${f.key}"]`);
+        let display = '--';
+        if (el) {
+          if (el.tagName === 'SELECT') {
+            display = el.selectedOptions && el.selectedOptions[0]
+              ? el.selectedOptions[0].textContent
+              : el.value;
+          } else {
+            display = el.value;
+            if (f.unit && el.type !== 'text') display += ' ' + f.unit;
+          }
+        }
+        return `<tr><th>${escHtml(f.label)}</th><td>${escHtml(display)}</td></tr>`;
+      }).join('');
+
+      const outputRows = lastOutputs.map(o => `
+        <tr class="${o.accent ? 'accent' : ''}">
+          <td>${escHtml(o.label)}</td>
+          <td class="num">${escHtml(formatOutput(o))} ${escHtml(o.unit || '')}</td>
+        </tr>`).join('');
+
+      const now = new Date().toLocaleString('zh-CN');
+      const reportHtml = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>${escHtml(toolMeta.title)} - 计算报告</title>
+<style>
+  @page { margin: 16mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: #111827; font-family: "Microsoft YaHei", system-ui, sans-serif; line-height: 1.6; }
+  .head { border-bottom: 3px solid #0e7490; padding-bottom: 14px; margin-bottom: 18px; }
+  .kicker { color: #0e7490; font-size: 11px; letter-spacing: .22em; font-weight: 800; }
+  h1 { margin: 6px 0 4px; font-size: 25px; }
+  .meta { color: #64748b; font-size: 12px; }
+  h2 { font-size: 15px; margin: 20px 0 9px; padding-left: 9px; border-left: 4px solid #0891b2; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { width: 46%; background: #ecfeff; color: #164e63; font-weight: 700; }
+  .outputs td.num { font-weight: 800; color: #075985; font-variant-numeric: tabular-nums; }
+  .outputs tr.accent td { background: #fffbeb; }
+  .outputs tr.accent td.num { color: #b45309; }
+  .formula, .note { border-radius: 8px; padding: 11px 13px; font-size: 12.5px; }
+  .formula { background: #f1f5f9; border: 1px solid #cbd5e1; color: #164e63; }
+  .note { background: #f8fafc; border: 1px dashed #94a3b8; color: #475569; }
+  .foot { margin-top: 20px; padding-top: 10px; border-top: 1px solid #e2e8f0; color: #64748b; font-size: 11px; }
+  @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+</style>
+</head>
+<body>
+  <div class="head">
+    <div class="kicker">MECH CALCULATION REPORT</div>
+    <h1>${escHtml(toolMeta.title)}</h1>
+    <div class="meta">生成时间：${escHtml(now)}　·　机械工具箱 mech-calc</div>
+  </div>
+
+  <h2>输入参数</h2>
+  <table>${inputRows}</table>
+
+  <h2>计算结果</h2>
+  <table class="outputs">${outputRows}</table>
+
+  <h2>计算模型</h2>
+  <div class="formula">${escHtml(def.formula || '')}</div>
+
+  <h2>使用说明与限制</h2>
+  <div class="note">${escHtml(def.note || '')}</div>
+
+  <div class="foot">
+    本报告由浏览器本地计算生成，仅用于学习、课程设计和结构初估，不能替代正式工程校核、现行标准和专业工程师判断。
+  </div>
+  <script>
+    window.addEventListener('load', function () {
+      setTimeout(function () { window.print(); }, 350);
+    });
+  <\/script>
+</body>
+</html>`;
+
+      const win = window.open('', '_blank', 'width=920,height=1000');
+      if (!win) throw new Error('浏览器拦截了打印窗口，请允许弹出窗口后重试');
+      win.document.open();
+      win.document.write(reportHtml);
+      win.document.close();
+      win.focus();
     }
 
     if (window.MC) {
