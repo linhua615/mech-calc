@@ -7,9 +7,9 @@
   <meta name="description" content="面向机械专业学生的免费在线工具：轴径、齿轮、公差配合、轴承、螺栓、螺纹等计算与查表。">
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <meta property="og:title" content="机械工具箱 · 机制学生的在线计算与查询">
-  <meta property="og:description" content="轴径、齿轮、公差、轴承、螺栓等 21 个机械工具，免费免安装。">
+  <meta property="og:description" content="轴径、齿轮、公差、轴承、螺栓、材力、流体、热工和电工等 33 个机械工具，免费免安装。">
   <meta property="og:type" content="website">
-  <meta property="og:image" content="https://linhua615.github.io/mech-calc/assets/hero.jpg">
+  <meta property="og:image" content="https://linhua615.github.io/mech-calc/assets/hero-nebula-web.jpg">
   <script src="assets/config.js"></script>
   <script src="assets/track.js"></script>
   <link rel="stylesheet" href="assets/style.css">
@@ -24,7 +24,8 @@
       <circle cx="32" cy="32" r="11"/><circle cx="32" cy="32" r="4"/>
       <path d="M32 6v9M32 49v9M6 32h9M49 32h9M13.6 13.6l6.4 6.4M44 44l6.4 6.4M50.4 13.6L44 20M20 44l-6.4 6.4" stroke-linecap="round"/>
     </svg>
-    <img class="hero-art" src="assets/hero.jpg" alt="机械臂与齿轮主视觉">
+    <div class="hero-visual" aria-hidden="true"></div>
+    <img class="hero-art" src="assets/hero-nebula-web.jpg" alt="原创科幻机械控制台主视觉">
     <div class="hero-inner">
       <div class="mc-bar" data-mc-bar></div>
       <h1>机械工具箱</h1>
@@ -65,15 +66,17 @@
 
     function badge(tool) {
       return tool.kind === 'calc'
-        ? '<span class="badge badge-calc">可计算</span>'
-        : '<span class="badge badge-data">资料版</span>';
+        ? `<span class="badge badge-calc">${tool.domain || 'CALC'}</span>`
+        : '<span class="badge badge-data">DATA</span>';
     }
 
     function render(keyword) {
       const kw = (keyword || '').trim().toLowerCase();
       const list = window.TOOLS.filter(t =>
         !kw || t.title.toLowerCase().includes(kw) ||
-        t.desc.toLowerCase().includes(kw) || t.id.includes(kw)
+        t.desc.toLowerCase().includes(kw) || t.id.includes(kw) ||
+        (t.domain || '').toLowerCase().includes(kw) ||
+        (t.keywords || '').toLowerCase().includes(kw)
       );
 
       emptyEl.hidden = list.length > 0;
@@ -84,15 +87,17 @@
           <section class="group">
             <h2>${GROUP_TITLE[g] || g}</h2>
             <div class="grid">
-              ${items.map(t => `
-                <div class="card">
+              ${items.map((t, i) => `
+                <div class="card tool-card" data-domain="${t.domain || (t.kind === 'calc' ? 'MECH' : 'DATA')}" style="--i:${i}">
                   <a class="card-main" href="tool.html?id=${t.id}">
                     <span class="corner tl"></span><span class="corner br"></span>
+                    <span class="card-scan"></span>
                     <div class="card-top">
                       <h3>${t.title}</h3>
                       ${badge(t)}
                     </div>
                     <p>${t.desc}</p>
+                    <span class="card-enter">进入模块 <b>→</b></span>
                   </a>
                   <button class="fav-btn" type="button" data-fav="${t.id}" aria-pressed="false" title="收藏并同步">☆</button>
                 </div>`).join('')}

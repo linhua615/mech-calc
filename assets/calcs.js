@@ -408,5 +408,332 @@ window.CALCS = {
       return out;
     },
     note: '数据为 6200～6211 的尺寸与额定载荷摘录（Timken 样本，厂家间略有差异）；极限转速和配合公差请查具体样本。内径代号规则适用于常用轴承，微型/重型及非标型号另有规定。'
+  },
+
+  axial: {
+    formula: 'σ = F_N/A；ε = σ/E；ΔL = F_NL/(EA) = σL/E；n_s = σ_s/σ。',
+    fields: [
+      { key: 'F', label: '轴向力 F', unit: 'kN', value: 40 },
+      { key: 'A', label: '横截面面积 A', unit: 'mm²', value: 314 },
+      { key: 'L', label: '杆长 L', unit: 'mm', value: 500 },
+      { key: 'E', label: '弹性模量 E', unit: 'GPa', value: 206 },
+      { key: 'ys', label: '材料屈服强度 σs（选填，0 不校核）', unit: 'MPa', value: 235 }
+    ],
+    compute(v) {
+      if (!(v.F > 0) || !(v.A > 0) || !(v.L > 0) || !(v.E > 0)) {
+        return [{ label: '提示', value: '请输入大于 0 的力、面积、长度和弹性模量', digits: 0 }];
+      }
+      const sigma = v.F * 1000 / v.A;
+      const E = v.E * 1000;
+      const eps = sigma / E;
+      const dL = sigma * v.L / E;
+      const out = [
+        { label: '工作正应力 σ', value: sigma, unit: 'MPa', accent: true, digits: 2 },
+        { label: '轴向应变 ε', value: eps * 1e6, unit: 'με', digits: 1 },
+        { label: '轴向变形 ΔL', value: dL, unit: 'mm', digits: 4 }
+      ];
+      if (v.ys > 0) out.push({ label: '屈服安全系数 n', value: v.ys / sigma, digits: 2 });
+      return out;
+    },
+    note: '适用于均匀轴向拉压、应力未超过比例极限的线弹性阶段；孔槽、偏心载荷、应力集中和受压失稳需另行校核。'
+  },
+
+  torsion: {
+    formula: 'Wt = πd³/16；Ip = πd⁴/32；τmax = T/Wt；φ = TL/(GIp)。',
+    fields: [
+      { key: 'T', label: '扭矩 T', unit: 'N·m', value: 200 },
+      { key: 'd', label: '圆轴直径 d', unit: 'mm', value: 40 },
+      { key: 'L', label: '轴段长度 L', unit: 'mm', value: 600 },
+      { key: 'G', label: '切变模量 G', unit: 'GPa', value: 79 }
+    ],
+    compute(v) {
+      if (!(v.T > 0) || !(v.d > 0) || !(v.L > 0) || !(v.G > 0)) {
+        return [{ label: '提示', value: '请输入大于 0 的扭矩、直径、长度和切变模量', digits: 0 }];
+      }
+      const Wt = Math.PI * v.d ** 3 / 16;
+      const Ip = Math.PI * v.d ** 4 / 32;
+      const tau = v.T * 1000 / Wt;
+      const phiRad = v.T * 1000 * v.L / (v.G * 1000 * Ip);
+      return [
+        { label: '抗扭截面系数 Wt', value: Wt, unit: 'mm³', digits: 1 },
+        { label: '极惯性矩 Ip', value: Ip, unit: 'mm⁴', digits: 0 },
+        { label: '最大切应力 τmax', value: tau, unit: 'MPa', accent: true, digits: 2 },
+        { label: '总扭转角 φ', value: phiRad * 180 / Math.PI, unit: '°', digits: 3 },
+        { label: '单位长度扭转角', value: phiRad * 1000 / v.L * 180 / Math.PI, unit: '°/m', digits: 3 }
+      ];
+    },
+    note: '按实心圆截面、线弹性扭转公式计算；阶梯轴、空心轴、键槽削弱和弯扭组合载荷需分别处理。'
+  },
+
+  beam: {
+    formula: 'Mmax=qL²/8；I=bh³/12；W=bh²/6；σmax=M/W；δmax≈5qL⁴/(384EI)。',
+    fields: [
+      { key: 'q', label: '均布载荷 q', unit: 'kN/m', value: 2 },
+      { key: 'L', label: '跨度 L', unit: 'm', value: 2 },
+      { key: 'b', label: '截面宽 b', unit: 'mm', value: 40 },
+      { key: 'h', label: '截面高 h', unit: 'mm', value: 80 },
+      { key: 'E', label: '弹性模量 E', unit: 'GPa', value: 206 }
+    ],
+    compute(v) {
+      if (!(v.q > 0) || !(v.L > 0) || !(v.b > 0) || !(v.h > 0) || !(v.E > 0)) {
+        return [{ label: '提示', value: '所有参数均需大于 0', digits: 0 }];
+      }
+      const M = v.q * v.L ** 2 / 8;
+      const I = v.b * v.h ** 3 / 12;
+      const W = v.b * v.h ** 2 / 6;
+      const sigma = M * 1e6 / W;
+      const qNmm = v.q; // 1 kN/m = 1 N/mm
+      const Lmm = v.L * 1000;
+      const delta = 5 * qNmm * Lmm ** 4 / (384 * v.E * 1000 * I);
+      return [
+        { label: '最大弯矩 Mmax', value: M, unit: 'kN·m', digits: 2 },
+        { label: '惯性矩 I', value: I, unit: 'mm⁴', digits: 0 },
+        { label: '抗弯截面系数 W', value: W, unit: 'mm³', digits: 1 },
+        { label: '最大弯曲应力 σ', value: sigma, unit: 'MPa', accent: true, digits: 2 },
+        { label: '中点挠度 δ', value: delta, unit: 'mm', accent: true, digits: 3 },
+        { label: '挠跨比 L/δ', value: Lmm / delta, digits: 0 }
+      ];
+    },
+    note: '仅适用于矩形等截面简支梁、全跨均布载荷和线弹性小变形；工字钢、集中力、悬臂梁等需换用对应挠度公式。'
+  },
+
+  shearExtrude: {
+    formula: 'Aτ=nπd²/4；τ=F/Aτ；Aj=d·t；σjy=F/Aj。',
+    fields: [
+      { key: 'F', label: '剪切载荷 F', unit: 'kN', value: 12 },
+      { key: 'd', label: '销/钉直径 d', unit: 'mm', value: 10 },
+      { key: 'n', label: '剪切面数 n', type: 'select', value: 1, options: [[1, '单剪'], [2, '双剪']] },
+      { key: 't', label: '挤压接触厚度 t', unit: 'mm', value: 8 }
+    ],
+    compute(v) {
+      if (!(v.F > 0) || !(v.d > 0) || !(v.t > 0)) {
+        return [{ label: '提示', value: '请输入大于 0 的载荷、直径和厚度', digits: 0 }];
+      }
+      const As = v.n * Math.PI * v.d ** 2 / 4;
+      const Aj = v.d * v.t;
+      return [
+        { label: '总剪切面积 Aτ', value: As, unit: 'mm²', digits: 1 },
+        { label: '剪切应力 τ', value: v.F * 1000 / As, unit: 'MPa', accent: true, digits: 2 },
+        { label: '挤压面积 Aj', value: Aj, unit: 'mm²', digits: 1 },
+        { label: '挤压应力 σjy', value: v.F * 1000 / Aj, unit: 'MPa', accent: true, digits: 2 }
+      ];
+    },
+    note: '挤压厚度取较弱接触件的有效厚度；若多个零件厚度不同，应分别校核。许用应力按连接材料和载荷性质查教材或标准。'
+  },
+
+  column: {
+    formula: 'i=d/4；λ=μL/i；σcr=π²E/λ²；Fcr=σcrA；nst=Fcr/F。',
+    fields: [
+      { key: 'F', label: '工作压力 F', unit: 'kN', value: 20 },
+      { key: 'L', label: '杆长 L', unit: 'm', value: 1.2 },
+      { key: 'mu', label: '长度系数 μ', type: 'select', value: 1, options: [
+        [0.5, '两端固定 0.5'], [0.7, '一端固定一端铰支 0.7'],
+        [1, '两端铰支 1.0'], [2, '一端固定一端自由 2.0']
+      ]},
+      { key: 'd', label: '圆截面直径 d', unit: 'mm', value: 30 },
+      { key: 'E', label: '弹性模量 E', unit: 'GPa', value: 206 }
+    ],
+    compute(v) {
+      if (!(v.F > 0) || !(v.L > 0) || !(v.d > 0) || !(v.E > 0)) {
+        return [{ label: '提示', value: '请输入大于 0 的参数', digits: 0 }];
+      }
+      const A = Math.PI * v.d ** 2 / 4;
+      const i = v.d / 4;
+      const lambda = v.mu * v.L * 1000 / i;
+      const sigmaCr = Math.PI ** 2 * v.E * 1000 / lambda ** 2;
+      const Fcr = sigmaCr * A / 1000;
+      return [
+        { label: '长细比 λ', value: lambda, digits: 1 },
+        { label: '临界应力 σcr', value: sigmaCr, unit: 'MPa', digits: 1 },
+        { label: '欧拉临界力 Fcr', value: Fcr, unit: 'kN', accent: true, digits: 1 },
+        { label: '稳定安全系数', value: Fcr / v.F, accent: true, digits: 2 }
+      ];
+    },
+    note: '欧拉公式只适用于大柔度杆；中、小柔度杆需采用经验公式或弹塑性屈曲方法，不能仅凭该结果判定安全。'
+  },
+
+  gearForce: {
+    formula: 'Ft=2T/d1；Fr=Ft·tanα；Fn=Ft/cosα。',
+    fields: [
+      { key: 'T', label: '小齿轮转矩 T', unit: 'N·m', value: 80 },
+      { key: 'd1', label: '小齿轮分度圆直径 d1', unit: 'mm', value: 80 },
+      { key: 'alpha', label: '压力角 α', type: 'select', value: 20, options: [[20, '20°'], [14.5, '14.5°']] }
+    ],
+    compute(v) {
+      if (!(v.T > 0) || !(v.d1 > 0)) {
+        return [{ label: '提示', value: '转矩和分度圆直径需大于 0', digits: 0 }];
+      }
+      const a = v.alpha * Math.PI / 180;
+      const Ft = 2 * v.T * 1000 / v.d1;
+      return [
+        { label: '圆周力 Ft', value: Ft, unit: 'N', accent: true, digits: 1 },
+        { label: '径向力 Fr', value: Ft * Math.tan(a), unit: 'N', digits: 1 },
+        { label: '法向力 Fn', value: Ft / Math.cos(a), unit: 'N', digits: 1 }
+      ];
+    },
+    note: '按标准直齿圆柱齿轮、转矩作用在小齿轮上计算；斜齿轮、锥齿轮和考虑摩擦时需使用对应受力公式。'
+  },
+
+  headLoss: {
+    formula: 'v=Q/A；hf=(λL/d+ΣK)v²/(2g)；Δp=ρghf。',
+    fields: [
+      { key: 'Q', label: '流量 Q', unit: 'm³/h', value: 6 },
+      { key: 'd', label: '管内径 d', unit: 'mm', value: 50 },
+      { key: 'L', label: '管长 L', unit: 'm', value: 30 },
+      { key: 'lambda', label: '沿程阻力系数 λ', value: 0.03, step: 0.001 },
+      { key: 'K', label: '局部阻力系数之和 ΣK', value: 2.5, step: 0.1 },
+      { key: 'rho', label: '流体密度 ρ', unit: 'kg/m³', value: 1000 }
+    ],
+    compute(v) {
+      if (!(v.Q > 0) || !(v.d > 0) || !(v.L > 0) || !(v.lambda > 0)) {
+        return [{ label: '提示', value: '流量、管径、管长和 λ 需大于 0', digits: 0 }];
+      }
+      const q = v.Q / 3600;
+      const area = Math.PI * (v.d / 1000) ** 2 / 4;
+      const speed = q / area;
+      const hf = (v.lambda * v.L / (v.d / 1000) + (v.K || 0)) * speed ** 2 / (2 * 9.81);
+      const dp = v.rho * 9.81 * hf / 1000;
+      return [
+        { label: '管内流速 v', value: speed, unit: 'm/s', digits: 2 },
+        { label: '水头损失 hf', value: hf, unit: 'm', accent: true, digits: 2 },
+        { label: '压力损失 Δp', value: dp, unit: 'kPa', accent: true, digits: 1 }
+      ];
+    },
+    note: 'λ 需根据雷诺数、管壁粗糙度和流动状态由莫迪图或经验公式确定；本工具不自动判别层流/湍流，局部构件应逐项累计 K。'
+  },
+
+  pumpPower: {
+    formula: 'Pe=ρgQH/1000；Pshaft=Pe/η。',
+    fields: [
+      { key: 'Q', label: '流量 Q', unit: 'm³/h', value: 20 },
+      { key: 'H', label: '扬程 H', unit: 'm', value: 25 },
+      { key: 'rho', label: '介质密度 ρ', unit: 'kg/m³', value: 1000 },
+      { key: 'eta', label: '泵效率 η', value: 0.72, step: 0.01, min: 0.01, max: 1 }
+    ],
+    compute(v) {
+      if (!(v.Q > 0) || !(v.H > 0) || !(v.eta > 0)) {
+        return [{ label: '提示', value: '流量、扬程和效率需大于 0', digits: 0 }];
+      }
+      const hydraulic = v.rho * 9.81 * (v.Q / 3600) * v.H / 1000;
+      return [
+        { label: '有效水力功率 Pe', value: hydraulic, unit: 'kW', digits: 2 },
+        { label: '泵轴功率', value: hydraulic / v.eta, unit: 'kW', accent: true, digits: 2 },
+        { label: '建议电机功率（约1.15倍）', value: hydraulic / v.eta * 1.15, unit: 'kW', digits: 2 }
+      ];
+    },
+    note: '电机裕量仅为初估；实际选型还要考虑泵特性曲线、汽蚀余量、电机标准功率档、传动效率和启动方式。'
+  },
+
+  idealGas: {
+    formula: 'PV=nRT，R=8.314 kPa·L/(mol·K)；温度使用开尔文。',
+    fields: [
+      { key: 'target', label: '要求解的量', type: 'select', value: 'P', options: [
+        ['P', '压力 P'], ['V', '体积 V'], ['n', '物质的量 n'], ['T', '温度 T']
+      ]},
+      { key: 'P', label: '压力 P（求 P 时可填 0）', unit: 'kPa', value: 101.325 },
+      { key: 'V', label: '体积 V（求 V 时可填 0）', unit: 'L', value: 22.4 },
+      { key: 'n', label: '物质的量 n（求 n 时可填 0）', unit: 'mol', value: 1 },
+      { key: 'T', label: '温度 T（求 T 时可填 0）', unit: '°C', value: 0 }
+    ],
+    compute(v) {
+      const R = 8.314;
+      const TK = v.T + 273.15;
+      let out;
+      if (v.target === 'P') {
+        if (!(v.V > 0) || !(v.n > 0) || !(TK > 0)) return [{ label: '提示', value: '请提供有效的 V、n 和 T', digits: 0 }];
+        out = { label: '压力 P', value: v.n * R * TK / v.V, unit: 'kPa', accent: true, digits: 2 };
+      } else if (v.target === 'V') {
+        if (!(v.P > 0) || !(v.n > 0) || !(TK > 0)) return [{ label: '提示', value: '请提供有效的 P、n 和 T', digits: 0 }];
+        out = { label: '体积 V', value: v.n * R * TK / v.P, unit: 'L', accent: true, digits: 2 };
+      } else if (v.target === 'n') {
+        if (!(v.P > 0) || !(v.V > 0) || !(TK > 0)) return [{ label: '提示', value: '请提供有效的 P、V 和 T', digits: 0 }];
+        out = { label: '物质的量 n', value: v.P * v.V / (R * TK), unit: 'mol', accent: true, digits: 3 };
+      } else {
+        if (!(v.P > 0) || !(v.V > 0) || !(v.n > 0)) return [{ label: '提示', value: '请提供有效的 P、V 和 n', digits: 0 }];
+        const K = v.P * v.V / (v.n * R);
+        return [
+          { label: '温度 T', value: K - 273.15, unit: '°C', accent: true, digits: 2 },
+          { label: '热力学温度', value: K, unit: 'K', digits: 2 }
+        ];
+      }
+      return [out];
+    },
+    note: '适用于低压、高温下近似理想气体；高压、低温、相变或真实气体需使用压缩因子或实际气体状态方程。'
+  },
+
+  carnot: {
+    formula: 'ηC=1−Tc/Th；W=ηC·Qh。温度必须使用开尔文。',
+    fields: [
+      { key: 'th', label: '高温热源温度', unit: '°C', value: 500 },
+      { key: 'tc', label: '低温热源温度', unit: '°C', value: 20 },
+      { key: 'qh', label: '高温侧输入热功率 Qh（选填）', unit: 'kW', value: 100 }
+    ],
+    compute(v) {
+      const Th = v.th + 273.15;
+      const Tc = v.tc + 273.15;
+      if (!(Th > Tc) || Tc <= 0) {
+        return [{ label: '提示', value: '高温热源必须高于低温热源，且温度不能低于绝对零度', digits: 0 }];
+      }
+      const eta = 1 - Tc / Th;
+      const out = [
+        { label: '卡诺热效率 ηC', value: eta * 100, unit: '%', accent: true, digits: 2 },
+        { label: '冷热源温差', value: Th - Tc, unit: 'K', digits: 1 }
+      ];
+      if (v.qh > 0) {
+        out.push({ label: '理论输出功率', value: eta * v.qh, unit: 'kW', accent: true, digits: 2 });
+        out.push({ label: '排向低温热源功率', value: (1 - eta) * v.qh, unit: 'kW', digits: 2 });
+      }
+      return out;
+    },
+    note: '卡诺效率是同温限内热机效率的理论上限，不代表实际内燃机、汽轮机或制冷循环效率。'
+  },
+
+  conduction: {
+    formula: 'R=δ/(λA)；Q=ΔT/R=λAΔT/δ；q=Q/A。',
+    fields: [
+      { key: 'lambda', label: '导热系数 λ', unit: 'W/(m·K)', value: 45 },
+      { key: 'delta', label: '壁厚 δ', unit: 'mm', value: 10 },
+      { key: 'A', label: '传热面积 A', unit: 'm²', value: 1 },
+      { key: 'dT', label: '两侧温差 ΔT', unit: 'K', value: 60 }
+    ],
+    compute(v) {
+      if (!(v.lambda > 0) || !(v.delta > 0) || !(v.A > 0)) {
+        return [{ label: '提示', value: '导热系数、壁厚和面积需大于 0', digits: 0 }];
+      }
+      const thickness = v.delta / 1000;
+      const R = thickness / (v.lambda * v.A);
+      const Q = v.dT / R;
+      return [
+        { label: '导热热阻 R', value: R, unit: 'K/W', digits: 5 },
+        { label: '导热量 Q', value: Q, unit: 'W', accent: true, digits: 1 },
+        { label: '热流密度 q', value: Q / v.A, unit: 'W/m²', digits: 1 }
+      ];
+    },
+    note: '适用于稳态、一维、单层平壁且导热系数近似常数；多层壁、圆筒壁、对流和辐射换热需另加对应热阻。'
+  },
+
+  ohm: {
+    formula: 'U=IR；P=UI=I²R=U²/R。输入任意两个有效量即可。',
+    fields: [
+      { key: 'U', label: '电压 U（未知填 0）', unit: 'V', value: 12 },
+      { key: 'I', label: '电流 I（未知填 0）', unit: 'A', value: 2 },
+      { key: 'R', label: '电阻 R（未知填 0）', unit: 'Ω', value: 0 }
+    ],
+    compute(v) {
+      let { U, I, R } = v;
+      const known = [U > 0, I > 0, R > 0].filter(Boolean).length;
+      if (known < 2) return [{ label: '提示', value: '请至少填写 U、I、R 中的两个量', digits: 0 }];
+      if (!(U > 0) && I > 0 && R > 0) U = I * R;
+      if (!(I > 0) && U > 0 && R > 0) I = U / R;
+      if (!(R > 0) && U > 0 && I > 0) R = U / I;
+      const P = U * I;
+      return [
+        { label: '电压 U', value: U, unit: 'V', digits: 2 },
+        { label: '电流 I', value: I, unit: 'A', digits: 3 },
+        { label: '电阻 R', value: R, unit: 'Ω', accent: true, digits: 2 },
+        { label: '直流功率 P', value: P, unit: 'W', accent: true, digits: 2 }
+      ];
+    },
+    note: '仅适用于线性直流电阻电路；交流电路还需考虑功率因数、电抗、三相接法和有效值/峰值换算。'
   }
 };

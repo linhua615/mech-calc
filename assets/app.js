@@ -13,8 +13,8 @@
   document.title = meta.title + ' - 机械工具箱';
   window.mcTrack && mcTrack('tool_view', { tool: id, kind: meta.kind });
   const badge = meta.kind === 'calc'
-    ? '<span class="badge badge-calc">可计算</span>'
-    : '<span class="badge badge-data">资料版 · 以现行标准为准</span>';
+    ? `<span class="badge badge-calc">${meta.domain || 'CALC'}</span>`
+    : '<span class="badge badge-data">DATA</span>';
 
   let html = `
     <a class="back" href="index.html">← 返回全部工具</a>
@@ -30,10 +30,16 @@
 
   if (meta.kind === 'calc') {
     html += `
-      <section class="panel">
+      <section class="panel calc-input-panel">
+        <div class="panel-title">
+          <span><i></i>参数输入</span>
+          <small>INPUT PARAMETERS</small>
+        </div>
         <div class="form-grid" id="form"></div>
       </section>
+      <div class="hud-label">计算模型 / FORMULA</div>
       <div class="formula" id="formula"></div>
+      <div class="hud-label">实时输出 / OUTPUT</div>
       <div class="results" id="results"></div>
       <div class="note" id="note"></div>
       <div id="guideExtra"></div>`;
@@ -120,11 +126,12 @@
       } catch (e) {
         lastOutputs = [{ label: '计算出错', value: '--' }];
       }
-      resultsEl.innerHTML = lastOutputs.map(o => {
+      resultsEl.innerHTML = lastOutputs.map((o, i) => {
         const val = formatOutput(o);
-        return `<div class="result${o.accent ? ' accent' : ''}">
+        return `<div class="result${o.accent ? ' accent' : ''}" style="--i:${i}">
           <span>${o.label}</span>
-          <strong>${val}</strong><em>${o.unit || ''}</em>
+          <div class="result-value"><strong>${val}</strong><em>${o.unit || ''}</em></div>
+          <b class="result-corner"></b>
         </div>`;
       }).join('');
     }
