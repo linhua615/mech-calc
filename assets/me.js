@@ -120,6 +120,15 @@
         </div>
         <button class="ghost-btn" id="logoutBtn" type="button">退出登录</button>
       </div>
+      ${MC.isAdmin ? `
+        <a class="admin-command-banner" href="admin.html">
+          <span class="cmd-cube" aria-hidden="true"></span>
+          <span class="admin-banner-text">
+            <b>管理员命令方块</b>
+            <small>用户、收藏、计算历史与云同步状态</small>
+          </span>
+          <span class="admin-banner-arrow">进入控制台 →</span>
+        </a>` : ''}
       <div class="me-tabs">
         <button type="button" data-tab="fav" class="${currentTab === 'fav' ? 'active' : ''}">我的收藏</button>
         <button type="button" data-tab="history" class="${currentTab === 'history' ? 'active' : ''}">计算历史</button>

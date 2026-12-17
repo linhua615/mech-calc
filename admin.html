@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>管理员命令方块 - 机械工具箱</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <meta name="robots" content="noindex,nofollow">
+  <script src="assets/config.js"></script>
+  <script src="assets/track.js"></script>
+  <link rel="stylesheet" href="assets/style.css?v=admin-cmd">
+</head>
+<body data-page="tool" data-domain="admin">
+  <div class="tool-account" data-mc-bar></div>
+
+  <main class="tool-page admin-page">
+    <a class="back" href="me.html">← 返回账号中心</a>
+
+    <div class="tool-head" data-domain="ADMIN">
+      <div class="tool-head-glow" aria-hidden="true"></div>
+      <h1>管理员命令方块</h1>
+      <p>全站用户、收藏、计算历史和输入同步状态的只读控制台。</p>
+      <span class="badge badge-calc">SUPER ADMIN</span>
+    </div>
+
+    <section id="adminApp" class="panel admin-panel">
+      <p class="muted">正在校验管理员身份……</p>
+    </section>
+
+    <footer class="footer">
+      <p>命令方块只开放预置查询，不提供任意 SQL、密钥读取或直接删库操作。</p>
+      <p class="privacy-note">数据访问受 Supabase RLS 与超级管理员策略控制；页面不会显示密码、service_role 密钥或数据库连接串。</p>
+    </footer>
+  </main>
+
+  <script src="assets/vendor/supabase.min.js"></script>
+  <script src="assets/auth.js?v=admin-cmd"></script>
+  <script src="assets/tools.js?v=admin-cmd"></script>
+  <script src="assets/admin.js?v=admin-cmd"></script>
+</body>
+</html>

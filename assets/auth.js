@@ -264,6 +264,68 @@
     }, delay || 1200);
   }
 
+  function assertSuperAdmin() {
+    if (!enabled || !user) throw new Error('NOT_LOGGED_IN');
+    if (!profile || profile.role !== 'super_admin') {
+      throw new Error('FORBIDDEN: 当前账号没有管理员权限');
+    }
+  }
+
+  async function countTable(table) {
+    const { count, error } = await sb
+      .from(table)
+      .select('*', { count: 'exact', head: true });
+    if (error) throw error;
+    return count || 0;
+  }
+
+  async function adminOverview() {
+    assertSuperAdmin();
+
+    const [
+      userCount,
+      favoriteCount,
+      historyCount,
+      stateCount,
+      usersRes,
+      historyRes,
+      favoritesRes
+    ] = await Promise.all([
+      countTable('profiles'),
+      countTable('favorites'),
+      countTable('calc_history'),
+      countTable('tool_state'),
+      sb.from('profiles')
+        .select('id,email,role,created_at,updated_at')
+        .order('created_at', { ascending: false })
+        .limit(50),
+      sb.from('calc_history')
+        .select('id,user_id,tool_id,title,summary,created_at')
+        .order('created_at', { ascending: false })
+        .limit(12),
+      sb.from('favorites')
+        .select('id,user_id,tool_id,created_at')
+        .order('created_at', { ascending: false })
+        .limit(12)
+    ]);
+
+    if (usersRes.error) throw usersRes.error;
+    if (historyRes.error) throw historyRes.error;
+    if (favoritesRes.error) throw favoritesRes.error;
+
+    return {
+      counts: {
+        users: userCount,
+        favorites: favoriteCount,
+        history: historyCount,
+        states: stateCount
+      },
+      users: usersRes.data || [],
+      recentHistory: historyRes.data || [],
+      recentFavorites: favoritesRes.data || []
+    };
+  }
+
   document.addEventListener('click', e => {
     const btn = e.target.closest('[data-fav]');
     if (!btn) return;
@@ -284,7 +346,8 @@
     signIn, signUp, signOut,
     refreshProfile, refreshFavorites, isFavorite, applyFavButtons: paintFavButtons, toggleFavorite,
     listFavorites, addHistory, listHistory, removeHistory,
-    getState, saveStateDebounced
+    getState, saveStateDebounced,
+    adminOverview
   };
 
   if (document.readyState === 'loading') {
