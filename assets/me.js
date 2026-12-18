@@ -54,6 +54,10 @@
             <span>密码</span>
             <input type="password" name="password" autocomplete="current-password" minlength="6" required placeholder="至少 6 位">
           </label>
+          <label class="consent-field hidden" id="consentField">
+            <input type="checkbox" name="consent">
+            <span>我已阅读并同意 <a href="terms.html" target="_blank" rel="noopener">《用户协议》</a> 和 <a href="privacy.html" target="_blank" rel="noopener">《隐私政策》</a>，并理解计算结果仅用于学习参考。</span>
+          </label>
           <button class="primary-btn" type="submit" id="authSubmit">登录</button>
           <p class="auth-msg" id="authMsg"></p>
         </form>
@@ -63,11 +67,13 @@
     const tabs = root.querySelectorAll('[data-mode]');
     const submit = document.getElementById('authSubmit');
     const msg = document.getElementById('authMsg');
+    const consentField = document.getElementById('consentField');
 
     tabs.forEach(btn => btn.addEventListener('click', () => {
       authMode = btn.dataset.mode;
       tabs.forEach(b => b.classList.toggle('active', b === btn));
       submit.textContent = authMode === 'signin' ? '登录' : '注册并登录';
+      consentField.classList.toggle('hidden', authMode !== 'signup');
       msg.textContent = '';
     }));
 
@@ -75,6 +81,12 @@
       e.preventDefault();
       const email = e.target.email.value.trim();
       const password = e.target.password.value;
+      const consented = e.target.consent && e.target.consent.checked;
+      if (authMode === 'signup' && !consented) {
+        msg.classList.add('error');
+        msg.textContent = '注册前请先阅读并勾选用户协议和隐私政策。';
+        return;
+      }
       submit.disabled = true;
       submit.textContent = '请稍候…';
       msg.className = 'auth-msg';
@@ -83,7 +95,12 @@
           await MC.signIn(email, password);
           window.mcTrack && mcTrack('login');
         } else {
-          const data = await MC.signUp(email, password);
+          const data = await MC.signUp(email, password, {
+            terms_version: 'v2026-12-18',
+            privacy_version: 'v2026-12-18',
+            consented_at: new Date().toISOString(),
+            consent_source: 'web_register'
+          });
           window.mcTrack && mcTrack('sign_up');
           if (!data.session) {
             msg.textContent = '注册成功。如果开启了邮箱确认，请先点击邮件中的确认链接，再登录。';
@@ -132,6 +149,7 @@
       <div class="me-tabs">
         <button type="button" data-tab="fav" class="${currentTab === 'fav' ? 'active' : ''}">我的收藏</button>
         <button type="button" data-tab="history" class="${currentTab === 'history' ? 'active' : ''}">计算历史</button>
+        <button type="button" data-tab="privacy" class="${currentTab === 'privacy' ? 'active' : ''}">隐私与数据</button>
       </div>
       <div id="meContent" class="me-content">加载中……</div>`;
 
@@ -157,7 +175,8 @@
     box.innerHTML = '<p class="muted">加载中……</p>';
     try {
       if (currentTab === 'fav') await loadFavorites(box);
-      else await loadHistory(box);
+      else if (currentTab === 'history') await loadHistory(box);
+      else await loadPrivacy(box);
     } catch (e) {
       box.innerHTML = `<p class="auth-msg error">读取失败：${esc(e.message || e)}</p>`;
     }
@@ -212,6 +231,90 @@
           btn.disabled = false;
         }
       });
+    });
+  }
+
+  async function loadPrivacy(box) {
+    const meta = (MC.user && MC.user.user_metadata) || {};
+    box.innerHTML = `
+      <div class="privacy-grid">
+        <article class="data-card">
+          <h3>导出我的数据</h3>
+          <p>下载 JSON 文件，包含账号基础信息、收藏、计算历史和最近输入状态。</p>
+          <button class="primary-btn" id="exportDataBtn" type="button">导出 JSON</button>
+        </article>
+
+        <article class="data-card danger">
+          <h3>清空云端计算数据</h3>
+          <p>删除服务器上的收藏、计算历史和输入状态。此操作不可恢复，建议先导出备份。</p>
+          <button class="danger-btn" id="clearDataBtn" type="button">清空收藏与历史</button>
+        </article>
+
+        <article class="data-card">
+          <h3>注销登录账号</h3>
+          <p>清空业务数据不会删除 Supabase 中的登录账号。账号注销和邮箱更正可按隐私政策中的方式申请。</p>
+          <a class="ghost-btn" href="privacy.html#rights">查看注销说明</a>
+        </article>
+
+        <article class="data-card">
+          <h3>协议与隐私版本</h3>
+          <p>
+            隐私政策：<b>${esc(meta.privacy_version || '当前网页版本')}</b><br>
+            用户协议：<b>${esc(meta.terms_version || '当前网页版本')}</b><br>
+            ${meta.consented_at ? `同意时间：${esc(new Date(meta.consented_at).toLocaleString('zh-CN'))}` : '老账号未记录线上勾选时间。'}
+          </p>
+          <a class="ghost-btn" href="privacy.html" target="_blank" rel="noopener">打开隐私政策</a>
+        </article>
+      </div>
+      <div id="privacyStatus" class="data-status" hidden></div>`;
+
+    const statusEl = box.querySelector('#privacyStatus');
+    function setStatus(type, message) {
+      statusEl.hidden = false;
+      statusEl.className = `data-status ${type}`;
+      statusEl.textContent = message;
+    }
+
+    box.querySelector('#exportDataBtn').addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      btn.textContent = '正在导出…';
+      try {
+        const data = await MC.exportMyData();
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `mech-calc-my-data-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setStatus('ok', '导出成功，文件已开始下载。');
+        window.mcTrack && mcTrack('data_export');
+      } catch (err) {
+        setStatus('error', '导出失败：' + (err.message || err));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '导出 JSON';
+      }
+    });
+
+    box.querySelector('#clearDataBtn').addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      if (!confirm('确定清空全部收藏、计算历史和输入状态吗？此操作不可恢复。')) return;
+      if (!confirm('请再次确认：建议先导出 JSON 备份。仍要清空吗？')) return;
+      btn.disabled = true;
+      btn.textContent = '正在清空…';
+      try {
+        await MC.clearMyBusinessData();
+        setStatus('ok', '云端收藏、历史和输入状态已清空。');
+        window.mcTrack && mcTrack('data_clear');
+      } catch (err) {
+        setStatus('error', '清空失败：' + (err.message || err));
+        btn.disabled = false;
+        btn.textContent = '清空收藏与历史';
+      }
     });
   }
 

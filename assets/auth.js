@@ -81,12 +81,13 @@
     return data;
   }
 
-  async function signUp(email, password) {
+  async function signUp(email, password, metadata) {
     const { data, error } = await sb.auth.signUp({
       email,
       password,
       options: {
-        emailRedirectTo: new URL('me.html', location.href).href
+        emailRedirectTo: new URL('me.html', location.href).href,
+        data: metadata || {}
       }
     });
     if (error) throw friendlyAuthError(error);
@@ -237,6 +238,38 @@
     if (error) throw error;
   }
 
+  async function exportMyData() {
+    if (!user) throw new Error('NOT_LOGGED_IN');
+    const [profileRes, favoritesRes, historyRes, stateRes] = await Promise.all([
+      sb.from('profiles').select('id,email,role,created_at,updated_at').eq('id', user.id).maybeSingle(),
+      sb.from('favorites').select('tool_id,created_at').eq('user_id', user.id).order('created_at', { ascending: false }),
+      sb.from('calc_history').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+      sb.from('tool_state').select('tool_id,inputs,updated_at').eq('user_id', user.id).order('updated_at', { ascending: false })
+    ]);
+    const firstError = [profileRes, favoritesRes, historyRes, stateRes].find(r => r.error);
+    if (firstError) throw firstError.error;
+    return {
+      exported_at: new Date().toISOString(),
+      user: { id: user.id, email: user.email },
+      profile: profileRes.data || null,
+      favorites: favoritesRes.data || [],
+      calc_history: historyRes.data || [],
+      tool_state: stateRes.data || []
+    };
+  }
+
+  async function clearMyBusinessData() {
+    if (!user) throw new Error('NOT_LOGGED_IN');
+    const tables = ['favorites', 'calc_history', 'tool_state'];
+    for (const table of tables) {
+      const { error } = await sb.from(table).delete().eq('user_id', user.id);
+      if (error) throw error;
+    }
+    favSet = new Set();
+    paintFavButtons();
+    document.dispatchEvent(new CustomEvent('mc:favorites-changed'));
+  }
+
   async function getState(toolId) {
     if (!enabled || !user) return null;
     const { data, error } = await sb.from('tool_state')
@@ -346,6 +379,7 @@
     signIn, signUp, signOut,
     refreshProfile, refreshFavorites, isFavorite, applyFavButtons: paintFavButtons, toggleFavorite,
     listFavorites, addHistory, listHistory, removeHistory,
+    exportMyData, clearMyBusinessData,
     getState, saveStateDebounced,
     adminOverview
   };
