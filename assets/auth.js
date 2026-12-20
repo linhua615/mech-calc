@@ -75,6 +75,14 @@
     }[m]));
   }
 
+  function isMissingDrawingTableError(error) {
+    const message = String(error && (error.message || error.details) || '');
+    return error?.code === '42P01' ||
+      error?.code === 'PGRST205' ||
+      /drawing_sessions/i.test(message) &&
+      /(does not exist|could not find the table|schema cache|relation .* does not exist)/i.test(message);
+  }
+
   async function signIn(email, password) {
     const { data, error } = await sb.auth.signInWithPassword({ email, password });
     if (error) throw friendlyAuthError(error);
@@ -240,34 +248,107 @@
 
   async function exportMyData() {
     if (!user) throw new Error('NOT_LOGGED_IN');
-    const [profileRes, favoritesRes, historyRes, stateRes] = await Promise.all([
+    const [profileRes, favoritesRes, historyRes, stateRes, drawingRes] = await Promise.all([
       sb.from('profiles').select('id,email,role,created_at,updated_at').eq('id', user.id).maybeSingle(),
       sb.from('favorites').select('tool_id,created_at').eq('user_id', user.id).order('created_at', { ascending: false }),
       sb.from('calc_history').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
-      sb.from('tool_state').select('tool_id,inputs,updated_at').eq('user_id', user.id).order('updated_at', { ascending: false })
+      sb.from('tool_state').select('tool_id,inputs,updated_at').eq('user_id', user.id).order('updated_at', { ascending: false }),
+      sb.from('drawing_sessions').select('*').eq('user_id', user.id).order('created_at', { ascending: false })
     ]);
-    const firstError = [profileRes, favoritesRes, historyRes, stateRes].find(r => r.error);
-    if (firstError) throw firstError.error;
+    const requiredError = [profileRes, favoritesRes, historyRes, stateRes].find(r => r.error);
+    if (requiredError) throw requiredError.error;
+    const drawingMissing = drawingRes.error && isMissingDrawingTableError(drawingRes.error);
+    if (drawingRes.error && !drawingMissing) throw drawingRes.error;
     return {
       exported_at: new Date().toISOString(),
       user: { id: user.id, email: user.email },
       profile: profileRes.data || null,
       favorites: favoritesRes.data || [],
       calc_history: historyRes.data || [],
-      tool_state: stateRes.data || []
+      tool_state: stateRes.data || [],
+      drawing_sessions: drawingMissing ? [] : (drawingRes.data || [])
     };
   }
 
   async function clearMyBusinessData() {
     if (!user) throw new Error('NOT_LOGGED_IN');
-    const tables = ['favorites', 'calc_history', 'tool_state'];
+    const tables = ['favorites', 'calc_history', 'tool_state', 'drawing_sessions'];
     for (const table of tables) {
       const { error } = await sb.from(table).delete().eq('user_id', user.id);
-      if (error) throw error;
+      const missingDrawingTable = table === 'drawing_sessions' && error && isMissingDrawingTableError(error);
+      if (error && !missingDrawingTable) throw error;
     }
     favSet = new Set();
     paintFavButtons();
     document.dispatchEvent(new CustomEvent('mc:favorites-changed'));
+  }
+
+  async function getDrawingQuota() {
+    if (!user) throw new Error('NOT_LOGGED_IN');
+    const { data, error } = await sb.rpc('drawing_quota_today', { p_daily_limit: 2 });
+    if (error) throw error;
+    return data;
+  }
+
+  async function askDrawingTeacher(payload) {
+    if (!enabled || !user) throw new Error('NOT_LOGGED_IN');
+    const { data, error } = await sb.functions.invoke('drawing-teacher', { body: payload });
+    if (error) {
+      let serverData = null;
+      try {
+        if (error.context && typeof error.context.json === 'function') {
+          serverData = await error.context.json();
+        }
+      } catch (_) { /* 保留原始错误 */ }
+      const e = new Error(serverData?.error || error.message || '工图老师服务调用失败');
+      e.code = serverData?.code || error.name || 'FUNCTION_ERROR';
+      e.quota = serverData?.quota || null;
+      throw e;
+    }
+    if (data && data.error) {
+      const e = new Error(data.error);
+      e.code = data.code || 'FUNCTION_ERROR';
+      e.quota = data.quota || null;
+      throw e;
+    }
+    return data;
+  }
+
+  async function listDrawingSessions(limit) {
+    if (!user) return [];
+    const { data, error } = await sb.from('drawing_sessions')
+      .select('id,question_type,question,image_name,answer,model,created_at')
+      .order('created_at', { ascending: false })
+      .limit(limit || 20);
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function saveDrawingSession(record) {
+    if (!user) throw new Error('NOT_LOGGED_IN');
+    const row = {
+      user_id: user.id,
+      question_type: record.questionType || 'general',
+      question: record.question || '',
+      image_name: record.imageName || '',
+      answer: record.answer || '',
+      model: record.model || ''
+    };
+    const { data, error } = await sb.from('drawing_sessions')
+      .insert(row)
+      .select('id,created_at')
+      .single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function deleteDrawingSession(id) {
+    if (!user) return;
+    const { error } = await sb.from('drawing_sessions')
+      .delete()
+      .eq('id', id)
+      .eq('user_id', user.id);
+    if (error) throw error;
   }
 
   async function getState(toolId) {
@@ -381,6 +462,8 @@
     listFavorites, addHistory, listHistory, removeHistory,
     exportMyData, clearMyBusinessData,
     getState, saveStateDebounced,
+    getDrawingQuota, askDrawingTeacher, listDrawingSessions,
+    saveDrawingSession, deleteDrawingSession,
     adminOverview
   };
 

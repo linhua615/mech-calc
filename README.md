@@ -13,6 +13,7 @@
 - Vercount PV/UV 统计，以及 `tool_view`、`calc_use`、搜索、收藏、保存历史、PDF 导出等事件层。
 - 可选账号云同步：邮箱注册登录、收藏、计算历史、最近输入自动保存。
 - 注册需同意隐私政策与用户协议；账号页支持个人数据 JSON 导出、清空云端业务数据和账号注销说明。
+- “工图老师”支持上传工程图、教材照片或草图，进行读图、公差、建模顺序和题目思路答疑；服务端代理模型调用并按用户/全站限额，问答记录可在账号中心管理。
 - 唯一超级管理员可在账号页进入 `/admin.html` 命令方块，只读查看用户、收藏、历史和输入状态统计；前端不提供任意 SQL 或密钥访问。
 
 ## 本地运行
@@ -29,6 +30,8 @@ npx serve .
 
 Supabase 数据库初始化脚本：[`supabase-schema.sql`](./supabase-schema.sql)。
 
+工图老师还需部署 Edge Function 和百炼 Key，步骤见 [`工图老师部署.md`](./工图老师部署.md)。
+
 未配置密钥时，网站仍可正常计算；收藏和“保存历史”会引导到配置说明页。
 
 ## 目录结构
@@ -37,12 +40,15 @@ Supabase 数据库初始化脚本：[`supabase-schema.sql`](./supabase-schema.sq
 index.html              首页
 tool.html               工具详情页
 me.html                 账号、收藏与历史
+drawing-teacher.html    工图老师页面
 assets/tools.js         工具清单
 assets/calcs.js         计算器字段与公式
 assets/guides.js        资料页内容
 assets/app.js           详情页渲染与交互
 assets/auth.js          Supabase 账号与云数据
+assets/drawing-teacher.js 工图老师前端逻辑
 assets/me.js            账号页逻辑
+supabase/functions/drawing-teacher/index.ts 工图老师安全代理与限额函数
 assets/track.js         统计事件层
 assets/config.js        站点密钥配置（需自行填写）
 ```

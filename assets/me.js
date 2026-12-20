@@ -9,6 +9,59 @@
     }[m]));
   }
 
+  function renderMarkdownLite(src) {
+    const inline = s => s
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    const lines = esc(src || '').replace(/\r/g, '').split('\n');
+    let html = '';
+    let listType = '';
+    const closeList = () => {
+      if (listType) {
+        html += `</${listType}>`;
+        listType = '';
+      }
+    };
+
+    lines.forEach(raw => {
+      const line = raw.trim();
+      let match;
+      if (!line) {
+        closeList();
+      } else if ((match = line.match(/^#{1,4}\s+(.*)$/))) {
+        closeList();
+        html += `<h4>${inline(match[1])}</h4>`;
+      } else if ((match = line.match(/^[-*]\s+(.*)$/))) {
+        if (listType !== 'ul') {
+          closeList();
+          html += '<ul>';
+          listType = 'ul';
+        }
+        html += `<li>${inline(match[1])}</li>`;
+      } else if ((match = line.match(/^\d+[.)]\s+(.*)$/))) {
+        if (listType !== 'ol') {
+          closeList();
+          html += '<ol>';
+          listType = 'ol';
+        }
+        html += `<li>${inline(match[1])}</li>`;
+      } else {
+        closeList();
+        html += `<p>${inline(line)}</p>`;
+      }
+    });
+    closeList();
+    return html || '<p>暂无讲解内容。</p>';
+  }
+
+  const DRAWING_TYPE_NAMES = {
+    general: '综合讲解',
+    read: '读懂视图',
+    check: '检查标注',
+    model: '建模顺序',
+    homework: '题目思路'
+  };
+
   function safeRedirect() {
     const r = params.get('redirect') || '';
     if (/^[\w.-]+\.html(\?[^\s#]*)?$/.test(r) && !r.startsWith('//')) return r;
@@ -96,8 +149,8 @@
           window.mcTrack && mcTrack('login');
         } else {
           const data = await MC.signUp(email, password, {
-            terms_version: 'v2026-12-18',
-            privacy_version: 'v2026-12-18',
+            terms_version: 'v2026-12-20',
+            privacy_version: 'v2026-12-20',
             consented_at: new Date().toISOString(),
             consent_source: 'web_register'
           });
@@ -122,7 +175,10 @@
     });
   }
 
-  let currentTab = 'fav';
+  const requestedTab = params.get('tab');
+  let currentTab = ['fav', 'history', 'drawings', 'privacy'].includes(requestedTab)
+    ? requestedTab
+    : 'fav';
 
   function renderAccount() {
     if (!MC.user) return renderAuth();
@@ -149,6 +205,7 @@
       <div class="me-tabs">
         <button type="button" data-tab="fav" class="${currentTab === 'fav' ? 'active' : ''}">我的收藏</button>
         <button type="button" data-tab="history" class="${currentTab === 'history' ? 'active' : ''}">计算历史</button>
+        <button type="button" data-tab="drawings" class="${currentTab === 'drawings' ? 'active' : ''}">工图记录</button>
         <button type="button" data-tab="privacy" class="${currentTab === 'privacy' ? 'active' : ''}">隐私与数据</button>
       </div>
       <div id="meContent" class="me-content">加载中……</div>`;
@@ -176,6 +233,7 @@
     try {
       if (currentTab === 'fav') await loadFavorites(box);
       else if (currentTab === 'history') await loadHistory(box);
+      else if (currentTab === 'drawings') await loadDrawings(box);
       else await loadPrivacy(box);
     } catch (e) {
       box.innerHTML = `<p class="auth-msg error">读取失败：${esc(e.message || e)}</p>`;
@@ -234,19 +292,64 @@
     });
   }
 
+  async function loadDrawings(box) {
+    box.innerHTML = `
+      <div class="empty-state">
+        上传零件图、教材例题或草图，获取读图、公差、建模顺序和解题步骤讲解。
+        <div style="margin-top:14px"><a class="primary-btn" href="drawing-teacher.html">打开工图老师</a></div>
+      </div>
+      <div id="drawingList" class="teacher-history-list" style="margin-top:16px"></div>`;
+    const listEl = box.querySelector('#drawingList');
+    try {
+      const rows = await MC.listDrawingSessions(20);
+      if (!rows.length) {
+        listEl.innerHTML = '<p class="muted">还没有工图提问记录。</p>';
+        return;
+      }
+      listEl.innerHTML = rows.map(r => `
+        <article class="history-card">
+          <div class="history-card-head">
+            <div><b>${esc(DRAWING_TYPE_NAMES[r.question_type] || '工图讲解')}</b><span>${new Date(r.created_at).toLocaleString('zh-CN')}</span></div>
+            <button class="history-delete" type="button" data-drawing-del="${esc(r.id)}">删除</button>
+          </div>
+          ${r.question ? `<p class="history-question">${esc(r.question)}</p>` : ''}
+          <details><summary>查看讲解</summary><div class="markdown-body">${renderMarkdownLite(r.answer)}</div></details>
+        </article>`).join('');
+      listEl.querySelectorAll('[data-drawing-del]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          if (!confirm('确定删除这条工图记录？')) return;
+          btn.disabled = true;
+          try {
+            await MC.deleteDrawingSession(btn.dataset.drawingDel);
+            await loadDrawings(box);
+          } catch (e) {
+            alert('删除失败：' + (e.message || e));
+            btn.disabled = false;
+          }
+        });
+      });
+    } catch (e) {
+      const message = String(e.message || e || '');
+      const missing = e.code === '42P01' || e.code === 'PGRST205' ||
+        (/drawing_sessions/i.test(message) &&
+          /(does not exist|could not find the table|schema cache|relation .* does not exist)/i.test(message));
+      listEl.innerHTML = `<p class="muted">${missing ? '工图记录表尚未初始化，请先运行 drawing-teacher-schema.sql。' : '记录加载失败：' + esc(message)}</p>`;
+    }
+  }
+
   async function loadPrivacy(box) {
     const meta = (MC.user && MC.user.user_metadata) || {};
     box.innerHTML = `
       <div class="privacy-grid">
         <article class="data-card">
           <h3>导出我的数据</h3>
-          <p>下载 JSON 文件，包含账号基础信息、收藏、计算历史和最近输入状态。</p>
+          <p>下载 JSON 文件，包含账号基础信息、收藏、计算历史、最近输入状态和工图问答记录。</p>
           <button class="primary-btn" id="exportDataBtn" type="button">导出 JSON</button>
         </article>
 
         <article class="data-card danger">
           <h3>清空云端计算数据</h3>
-          <p>删除服务器上的收藏、计算历史和输入状态。此操作不可恢复，建议先导出备份。</p>
+          <p>删除服务器上的收藏、计算历史、输入状态和工图问答记录。此操作不可恢复，建议先导出备份。</p>
           <button class="danger-btn" id="clearDataBtn" type="button">清空收藏与历史</button>
         </article>
 
@@ -302,13 +405,13 @@
 
     box.querySelector('#clearDataBtn').addEventListener('click', async (e) => {
       const btn = e.currentTarget;
-      if (!confirm('确定清空全部收藏、计算历史和输入状态吗？此操作不可恢复。')) return;
+      if (!confirm('确定清空全部收藏、计算历史、输入状态和工图记录吗？此操作不可恢复。')) return;
       if (!confirm('请再次确认：建议先导出 JSON 备份。仍要清空吗？')) return;
       btn.disabled = true;
       btn.textContent = '正在清空…';
       try {
         await MC.clearMyBusinessData();
-        setStatus('ok', '云端收藏、历史和输入状态已清空。');
+        setStatus('ok', '云端收藏、历史、输入状态和工图记录已清空。');
         window.mcTrack && mcTrack('data_clear');
       } catch (err) {
         setStatus('error', '清空失败：' + (err.message || err));

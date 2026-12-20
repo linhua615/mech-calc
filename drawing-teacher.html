@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>工图老师 - 机械工具箱</title>
+  <meta name="description" content="上传机械零件图、教材例题或草图，获取读图、公差、建模顺序和解题步骤讲解。">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <meta name="robots" content="noindex">
+  <script src="assets/config.js"></script>
+  <script src="assets/track.js"></script>
+  <link rel="stylesheet" href="assets/style.css?v=drawing-teacher4">
+</head>
+<body data-domain="mech">
+  <main class="tool-page teacher-page">
+    <a class="back" href="index.html">← 返回全部工具</a>
+
+    <div class="tool-head teacher-hero">
+      <div class="teacher-hero-copy">
+        <span class="badge badge-calc">AI DRAWING COACH</span>
+        <h1>工图老师</h1>
+        <p>上传零件图、教材照片或手绘草图，让 AI 帮你读视图、解释公差、整理建模顺序和解题思路。</p>
+        <p class="teacher-warning">AI 可能看错模糊数字，结果只用于学习，不能替代正式工程校核、审图和加工文件。</p>
+      </div>
+      <div class="teacher-hero-mark" aria-hidden="true">📐</div>
+    </div>
+
+    <section id="authGate" class="panel teacher-gate" hidden>
+      <h2>登录后使用</h2>
+      <p>为避免接口被刷，工图老师仅对登录账号开放，并按日限制免费次数。</p>
+      <a class="primary-btn" href="me.html?redirect=drawing-teacher.html">登录 / 注册</a>
+    </section>
+
+    <div id="teacherApp" hidden>
+      <section class="teacher-workbench">
+        <div class="panel teacher-input-panel">
+          <div class="panel-title">
+            <i></i><h2>上传图纸</h2><small>IMAGE INPUT</small>
+          </div>
+
+          <label id="dropZone" class="drop-zone" for="imageInput">
+            <input id="imageInput" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+            <div id="uploadEmpty" class="upload-empty">
+              <div class="upload-icon">⇪</div>
+              <b>点击选择或拖入图片</b>
+              <span>支持 JPG / PNG / WebP，建议截图清晰、光线均匀；PDF 请先截图。</span>
+            </div>
+            <div id="previewWrap" class="preview-wrap" hidden>
+              <img id="previewImg" alt="待提问的图纸预览">
+              <button id="removeImage" type="button" class="preview-remove">移除重选</button>
+            </div>
+          </label>
+
+          <div class="question-types" id="questionTypes">
+            <button type="button" class="type-chip active" data-type="general">综合讲解</button>
+            <button type="button" class="type-chip" data-type="read">读懂视图</button>
+            <button type="button" class="type-chip" data-type="check">检查标注</button>
+            <button type="button" class="type-chip" data-type="model">建模顺序</button>
+            <button type="button" class="type-chip" data-type="homework">题目思路</button>
+          </div>
+
+          <label class="field">
+            <span>补充问题（可选）</span>
+            <textarea id="questionText" rows="4" maxlength="1000" placeholder="例如：这个 H7/g6 是什么配合？帮我判断建模顺序，或这道题的剖视怎么画。"></textarea>
+          </label>
+
+          <button id="submitBtn" class="primary-btn teacher-submit" type="button">
+            <span class="btn-label">开始讲解</span>
+          </button>
+          <div class="teacher-meta">
+            <span id="quotaText">正在读取今日额度……</span>
+            <span>图片仅用于本次识别，不进入公开图床。</span>
+          </div>
+        </div>
+
+        <aside class="panel teacher-answer-panel">
+          <div class="panel-title">
+            <i></i><h2>讲解结果</h2><small>STEP BY STEP</small>
+          </div>
+          <div id="answerEmpty" class="answer-empty">
+            <div class="answer-radar" aria-hidden="true"></div>
+            <b>先上传一张图</b>
+            <p>清晰的标题栏、尺寸和公差区域能显著减少 AI 猜数字。关键尺寸建议在补充问题里再手打一遍。</p>
+          </div>
+          <div id="answerLoading" class="answer-loading" hidden>
+            <span></span><span></span><span></span>
+            <p>正在读图、整理尺寸和讲解步骤……</p>
+          </div>
+          <article id="answerContent" class="markdown-body teacher-answer" hidden></article>
+          <div id="answerError" class="teacher-error" hidden></div>
+        </aside>
+      </section>
+
+      <section class="panel teacher-history-panel">
+        <div class="panel-title">
+          <i></i><h2>我的工图记录</h2><small>HISTORY</small>
+        </div>
+        <div id="historyList" class="teacher-history-list">
+          <p class="muted">还没有提问记录。</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer legal-footer">
+    <p><a href="index.html">首页</a> · <a href="privacy.html">隐私政策</a> · <a href="terms.html">用户协议</a></p>
+    <p>工图老师为学习辅助功能，图纸内容会发送给已配置的 AI 服务商处理，请勿上传涉密或他人隐私资料。</p>
+  </footer>
+
+  <script src="assets/vendor/supabase.min.js"></script>
+  <script src="assets/auth.js?v=drawing-teacher4"></script>
+  <script src="assets/drawing-teacher.js?v=drawing-teacher4"></script>
+</body>
+</html>
