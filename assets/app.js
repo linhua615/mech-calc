@@ -4,6 +4,12 @@
   const id = new URLSearchParams(location.search).get('id');
   const meta = (window.TOOLS || []).find(t => t.id === id);
 
+  function escHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
   document.body.dataset.page = 'tool';
   document.body.dataset.domain = meta
     ? (meta.domain || (meta.kind === 'calc' ? 'mech' : 'data'))
@@ -36,17 +42,26 @@
 
   if (meta.kind === 'calc') {
     html += `
-      <section class="panel calc-input-panel">
-        <div class="panel-title">
-          <span><i></i>参数输入</span>
-          <small>INPUT PARAMETERS</small>
+      <div class="calc-workbench">
+        <div class="calc-primary">
+          <section class="panel calc-input-panel">
+            <div class="panel-title">
+              <span><i></i>参数输入</span>
+              <small>INPUT PARAMETERS</small>
+            </div>
+            <div class="form-grid" id="form"></div>
+          </section>
+          <div class="hud-label">计算模型 / FORMULA</div>
+          <div class="formula" id="formula"></div>
         </div>
-        <div class="form-grid" id="form"></div>
-      </section>
-      <div class="hud-label">计算模型 / FORMULA</div>
-      <div class="formula" id="formula"></div>
-      <div class="hud-label">实时输出 / OUTPUT</div>
-      <div class="results" id="results"></div>
+        <aside class="calc-result-dock">
+          <div class="hud-label">实时输出 / OUTPUT</div>
+          <div class="results" id="results"></div>
+          <div class="dock-hint">修改任意参数，结果与计算过程会即时刷新。</div>
+        </aside>
+      </div>
+      <div class="hud-label calc-steps-label" id="stepsLabel">计算过程 / STEP-BY-STEP</div>
+      <section class="panel calc-steps" id="steps" hidden></section>
       <div class="note" id="note"></div>
       <div id="guideExtra"></div>`;
   } else {
@@ -68,11 +83,15 @@
     const formEl = document.getElementById('form');
     const formulaEl = document.getElementById('formula');
     const resultsEl = document.getElementById('results');
+    const stepsEl = document.getElementById('steps');
+    const stepsLabelEl = document.getElementById('stepsLabel');
     const noteEl = document.getElementById('note');
     const guideEl = document.getElementById('guideExtra');
 
     if (!def) {
       formEl.innerHTML = '<p>计算定义缺失。</p>';
+      if (stepsEl) stepsEl.hidden = true;
+      if (stepsLabelEl) stepsLabelEl.hidden = true;
       return;
     }
 
@@ -118,6 +137,7 @@
     }
 
     let lastOutputs = [];
+    let lastSteps = [];
 
     function formatOutput(o) {
       if (typeof o.value === 'number' && isFinite(o.value)) {
@@ -126,9 +146,33 @@
       return (o.value == null || o.value === '') ? '--' : String(o.value);
     }
 
+    function renderSteps(steps) {
+      lastSteps = Array.isArray(steps) ? steps : [];
+      if (!stepsEl || !stepsLabelEl) return;
+      if (!lastSteps.length) {
+        stepsEl.hidden = true;
+        stepsLabelEl.hidden = true;
+        stepsEl.innerHTML = '';
+        return;
+      }
+      stepsEl.hidden = false;
+      stepsLabelEl.hidden = false;
+      stepsEl.innerHTML = lastSteps.map((step, i) => `
+        <div class="calc-step">
+          <div class="step-index">${i + 1}</div>
+          <div class="step-body">
+            <h4>${escHtml(step.title || `步骤 ${i + 1}`)}</h4>
+            ${(step.lines || []).map(line => `<div class="step-line">${escHtml(line)}</div>`).join('')}
+            ${step.result ? `<div class="step-result">${escHtml(step.result)}</div>` : ''}
+            ${step.note ? `<p class="step-note">${escHtml(step.note)}</p>` : ''}
+          </div>
+        </div>`).join('');
+    }
+
     function render() {
+      const inputValues = values();
       try {
-        lastOutputs = def.compute(values()) || [];
+        lastOutputs = def.compute(inputValues) || [];
       } catch (e) {
         lastOutputs = [{ label: '计算出错', value: '--' }];
       }
@@ -140,6 +184,10 @@
           <b class="result-corner"></b>
         </div>`;
       }).join('');
+
+      const steps = lastOutputs.steps
+        || (typeof def.explain === 'function' ? def.explain(inputValues, lastOutputs) : null);
+      renderSteps(steps);
     }
 
     function applyValues(saved) {
@@ -252,6 +300,17 @@
           <td class="num">${escHtml(formatOutput(o))} ${escHtml(o.unit || '')}</td>
         </tr>`).join('');
 
+      const stepsHtml = lastSteps.length ? `
+        <h2>计算过程</h2>
+        <div class="pdf-steps">
+          ${lastSteps.map((step, i) => `
+            <div class="pdf-step">
+              <b>${i + 1}. ${escHtml(step.title || '')}</b>
+              ${(step.lines || []).map(line => `<div>${escHtml(line)}</div>`).join('')}
+              ${step.result ? `<div class="pdf-step-result">${escHtml(step.result)}</div>` : ''}
+            </div>`).join('')}
+        </div>` : '';
+
       const now = new Date().toLocaleString('zh-CN');
       const reportHtml = `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -276,6 +335,10 @@
   .formula, .note { border-radius: 8px; padding: 11px 13px; font-size: 12.5px; }
   .formula { background: #f1f5f9; border: 1px solid #cbd5e1; color: #164e63; }
   .note { background: #f8fafc; border: 1px dashed #94a3b8; color: #475569; }
+  .pdf-steps { display: grid; gap: 8px; }
+  .pdf-step { border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 11px; font-size: 12px; color: #334155; }
+  .pdf-step div { margin-top: 3px; }
+  .pdf-step-result { color: #92400e; font-weight: 800; }
   .foot { margin-top: 20px; padding-top: 10px; border-top: 1px solid #e2e8f0; color: #64748b; font-size: 11px; }
   @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 </style>
@@ -292,6 +355,8 @@
 
   <h2>计算结果</h2>
   <table class="outputs">${outputRows}</table>
+
+  ${stepsHtml}
 
   <h2>计算模型</h2>
   <div class="formula">${escHtml(def.formula || '')}</div>
@@ -334,10 +399,11 @@
 
   function addFooter() {
     const footer = document.createElement('footer');
-    footer.className = 'footer';
+    footer.className = 'footer legal-footer';
     footer.innerHTML = `
+      <p><a href="index.html">首页</a> · <a href="privacy.html">隐私政策</a> · <a href="terms.html">用户协议</a></p>
       <p>所有结果仅用于学习、课程设计和结构初估，不能替代正式工程校核与现行标准。</p>
-      <p class="privacy-note">账号与云同步数据保存在 Supabase；访问统计使用 Vercount 与 Microsoft Clarity，自定义统计事件不包含密码、邮箱和计算输入。</p>
+      <p class="privacy-note">账号与云同步数据保存在 Supabase；登录后的计算输入会按收藏、历史和输入同步功能保存；访问统计使用 Vercount 与 Microsoft Clarity。</p>
       <p style="margin-top:6px">
         <span id="busuanzi_container_site_pv" style="display:none">本站总访问 <b id="busuanzi_value_site_pv">--</b> 次</span>
         &nbsp;·&nbsp;

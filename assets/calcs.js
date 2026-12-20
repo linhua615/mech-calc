@@ -478,21 +478,75 @@ window.CALCS = {
       if (!(v.q > 0) || !(v.L > 0) || !(v.b > 0) || !(v.h > 0) || !(v.E > 0)) {
         return [{ label: '提示', value: '所有参数均需大于 0', digits: 0 }];
       }
+      const f = (x, d = 2) => Number.isFinite(x) ? x.toFixed(d) : '--';
       const M = v.q * v.L ** 2 / 8;
       const I = v.b * v.h ** 3 / 12;
       const W = v.b * v.h ** 2 / 6;
-      const sigma = M * 1e6 / W;
+      const MNmm = M * 1e6;
+      const sigma = MNmm / W;
       const qNmm = v.q; // 1 kN/m = 1 N/mm
       const Lmm = v.L * 1000;
-      const delta = 5 * qNmm * Lmm ** 4 / (384 * v.E * 1000 * I);
-      return [
+      const ENmm2 = v.E * 1000; // 1 GPa = 1000 N/mm² = 1000 MPa
+      const delta = 5 * qNmm * Lmm ** 4 / (384 * ENmm2 * I);
+      const ratio = Lmm / delta;
+
+      const steps = [
+        {
+          title: '统一单位',
+          lines: [
+            `q = ${f(v.q)} kN/m = ${f(qNmm, 3)} N/mm`,
+            `L = ${f(v.L, 3)} m = ${f(Lmm, 0)} mm`,
+            `E = ${f(v.E, 1)} GPa = ${f(ENmm2, 0)} N/mm²`
+          ],
+          result: '弯矩用 kN·m，截面和挠度计算统一到 mm、N、MPa。'
+        },
+        {
+          title: '求最大弯矩',
+          lines: [
+            '均布载荷简支梁跨中最大弯矩：Mmax = qL²/8',
+            `代入：Mmax = ${f(v.q)} × ${f(v.L)}² / 8 = ${f(M)} kN·m`
+          ],
+          result: `Mmax = ${f(M)} kN·m = ${f(MNmm, 0)} N·mm`
+        },
+        {
+          title: '计算矩形截面几何量',
+          lines: [
+            '惯性矩：I = bh³/12',
+            `I = ${f(v.b, 0)} × ${f(v.h, 0)}³ / 12 = ${f(I, 0)} mm⁴`,
+            '抗弯截面系数：W = bh²/6',
+            `W = ${f(v.b, 0)} × ${f(v.h, 0)}² / 6 = ${f(W, 1)} mm³`
+          ]
+        },
+        {
+          title: '计算最大弯曲正应力',
+          lines: [
+            '弯曲正应力：σmax = Mmax/W',
+            `代入：σmax = ${f(MNmm, 0)} / ${f(W, 1)} N/mm²`
+          ],
+          result: `σmax ≈ ${f(sigma)} MPa`,
+          note: '该应力为材料力学弹性弯曲最大正应力，未考虑剪力、局部承压、孔削弱和稳定问题。'
+        },
+        {
+          title: '计算中点挠度与挠跨比',
+          lines: [
+            '均布载荷简支梁中点挠度：δmax ≈ 5qL⁴/(384EI)',
+            `代入：δ = 5×${f(qNmm, 2)}×${f(Lmm, 0)}⁴ / (384×${f(ENmm2, 0)}×${f(I, 0)})`
+          ],
+          result: `δmax ≈ ${f(delta, 3)} mm；L/δ ≈ ${f(ratio, 0)}，即 δ/L ≈ 1/${f(ratio, 0)}`,
+          note: '挠度公式适用于线弹性、小变形、等截面矩形梁和全跨均布载荷；是否满足刚度要求需对照具体设计规范或许用挠跨比。'
+        }
+      ];
+
+      const outputs = [
         { label: '最大弯矩 Mmax', value: M, unit: 'kN·m', digits: 2 },
         { label: '惯性矩 I', value: I, unit: 'mm⁴', digits: 0 },
         { label: '抗弯截面系数 W', value: W, unit: 'mm³', digits: 1 },
         { label: '最大弯曲应力 σ', value: sigma, unit: 'MPa', accent: true, digits: 2 },
         { label: '中点挠度 δ', value: delta, unit: 'mm', accent: true, digits: 3 },
-        { label: '挠跨比 L/δ', value: Lmm / delta, digits: 0 }
+        { label: '挠跨比 L/δ', value: ratio, digits: 0 }
       ];
+      outputs.steps = steps;
+      return outputs;
     },
     note: '仅适用于矩形等截面简支梁、全跨均布载荷和线弹性小变形；工字钢、集中力、悬臂梁等需换用对应挠度公式。'
   },
