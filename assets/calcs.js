@@ -791,3 +791,250 @@ window.CALCS = {
     note: '仅适用于线性直流电阻电路；交流电路还需考虑功率因数、电抗、三相接法和有效值/峰值换算。'
   }
 };
+
+/* ============================================================
+   高频计算器分步讲解增强：只追加展示步骤，不改变原输出数值。
+   ============================================================ */
+(function () {
+  const f = (x, d = 2) => Number.isFinite(Number(x)) ? Number(x).toFixed(d) : '--';
+  const S = (title, lines, result, note) => {
+    const step = { title, lines: Array.isArray(lines) ? lines : [lines] };
+    if (result) step.result = result;
+    if (note) step.note = note;
+    return step;
+  };
+  const row = (out, key) => out.find(x => String(x.label).includes(key));
+
+  function attach(id, builder) {
+    const def = window.CALCS[id];
+    if (!def || typeof def.compute !== 'function') return;
+    const original = def.compute;
+    def.compute = function (values) {
+      const out = original.call(this, values);
+      if (!Array.isArray(out) || !out.length || String(out[0].label).includes('提示')) return out;
+      try {
+        const steps = builder(values, out);
+        if (Array.isArray(steps) && steps.length) out.steps = steps;
+      } catch (_) {
+        // 分步讲解是增强功能；即使拼装失败，也不能影响主结果。
+      }
+      return out;
+    };
+  }
+
+  attach('shaft', v => {
+    const d0 = v.A0 * Math.cbrt(v.P / v.n);
+    const d1 = d0 * (1 + v.key);
+    return [
+      S('确定估算条件', [
+        `传递功率 P = ${f(v.P)} kW，转速 n = ${f(v.n, 0)} r/min`,
+        `材料系数 A0 = ${f(v.A0, 0)}；键槽修正系数 = ${f(1 + v.key, 2)}`
+      ]),
+      S('计算理论最小直径', [
+        '初估公式：d0 = A0 · ³√(P/n)',
+        `代入：d0 = ${f(v.A0, 0)} × ³√(${f(v.P)}/${f(v.n, 0)})`
+      ], `d0 ≈ ${f(d0)} mm`),
+      S('键槽修正并圆整', [
+        `d1 = d0 × (1 + 键槽修正) = ${f(d0)} × ${f(1 + v.key, 2)}`,
+        '结构设计中通常向上取整，并进一步匹配标准直径系列。'
+      ], `建议取 d ≥ ${Math.ceil(d1)} mm`, '该结果只用于最初方案估算，不能替代弯扭组合强度、刚度和临界转速校核。')
+    ];
+  });
+
+  attach('gear', v => {
+    const a = v.alpha * Math.PI / 180;
+    const d1 = v.m * v.z1;
+    const d2 = v.m * v.z2;
+    const center = v.m * (v.z1 + v.z2) / 2;
+    return [
+      S('计算传动比', [
+        'i = z2/z1',
+        `i = ${f(v.z2, 0)}/${f(v.z1, 0)} = ${f(v.z2 / v.z1, 3)}`
+      ]),
+      S('计算分度圆与中心距', [
+        `小轮分度圆：d1 = mz1 = ${f(v.m)}×${f(v.z1, 0)} = ${f(d1)} mm`,
+        `大轮分度圆：d2 = mz2 = ${f(v.m)}×${f(v.z2, 0)} = ${f(d2)} mm`,
+        `中心距：a = m(z1+z2)/2 = ${f(center)} mm`
+      ], `a ≈ ${f(center)} mm`),
+      S('计算齿顶、齿根和基圆', [
+        `齿顶圆：da = d + 2m；齿根圆：df = d − 2.5m`,
+        `基圆：db = d·cosα，α = ${f(v.alpha, 1)}°`
+      ], '完整数值见右侧结果卡。', '适用于标准直齿圆柱齿轮；变位、斜齿和锥齿轮需要使用对应公式。')
+    ];
+  });
+
+  attach('bolt', v => {
+    const As = Math.PI / 4 * (v.d - 0.9382 * v.P) ** 2;
+    const F = v.ratio * v.grade * As;
+    const T = v.K * F * (v.d / 1000);
+    return [
+      S('计算螺纹应力截面积', [
+        'As ≈ π/4·(d − 0.9382P)²',
+        `As ≈ ${f(As, 1)} mm²`
+      ]),
+      S('按屈服比例估算预紧力', [
+        `F0 = 预紧比例 × 屈服强度 × As`,
+        `F0 = ${f(v.ratio, 2)} × ${f(v.grade, 0)} × ${f(As, 1)} N`
+      ], `F0 ≈ ${f(F / 1000, 2)} kN`),
+      S('估算拧紧力矩', [
+        'T ≈ K·F0·d，注意 d 要由 mm 换算为 m。',
+        `T ≈ ${f(v.K, 2)} × ${f(F, 0)} × ${f(v.d / 1000, 3)}`
+      ], `T ≈ ${f(T, 1)} N·m`, '未考虑润滑状态、摩擦系数离散、扭矩法/转角法差异和被连接件刚度，重要连接应按工艺试验确定。')
+    ];
+  });
+
+  attach('bearing', (v, out) => {
+    let C = v.C;
+    let model = null;
+    if (v.model && v.model !== 'custom' && window.BEARING_62 && window.BEARING_62[v.model]) {
+      C = window.BEARING_62[v.model][3];
+      model = v.model;
+    }
+    const L10 = (C / v.P) ** v.eps;
+    const Lh = 1e6 / (60 * v.n) * L10;
+    return [
+      S('确定额定动载荷', [
+        model ? `选择 ${model}，样本额定动载荷 C ≈ ${f(C, 1)} kN。` : `手动输入 C = ${f(C, 1)} kN。`,
+        `当量动载荷 P = ${f(v.P, 1)} kN；寿命指数 ε = ${f(v.eps, 2)}。`
+      ]),
+      S('计算基本额定寿命', [
+        'L10 = (C/P)^ε，单位为 10⁶ 转。',
+        `L10 = (${f(C, 1)}/${f(v.P, 1)})^${f(v.eps, 2)}`
+      ], `L10 ≈ ${f(L10, 1)} ×10⁶ 转`),
+      S('换算为小时寿命', [
+        'Lh = 10⁶/(60n)·L10',
+        `Lh = 10⁶/(60×${f(v.n, 0)})×${f(L10, 1)}`
+      ], `Lh ≈ ${f(Lh, 0)} h`, '未计入温度、可靠性、载荷冲击、润滑和寿命修正；P 本身还需由径向/轴向载荷按 X、Y 系数求出。')
+    ];
+  });
+
+  attach('fit', (v, out) => {
+    const hole = row(out, '孔')?.value || '--';
+    const shaft = row(out, '轴')?.value || '--';
+    const xMax = row(out, '极限值 A')?.value;
+    const xMin = row(out, '极限值 B')?.value;
+    const type = row(out, '配合类型')?.value || '';
+    return [
+      S('读取孔、轴偏差', [
+        `配合代号：${v.code}`,
+        `孔偏差（上/下）：${hole} mm`,
+        `轴偏差（上/下）：${shaft} mm`
+      ], '1 μm = 0.001 mm。'),
+      S('计算极限间隙或过盈', [
+        'Xmax = ES − ei',
+        `Xmax = ${f(xMax, 0)} μm`,
+        'Xmin = EI − es',
+        `Xmin = ${f(xMin, 0)} μm`
+      ]),
+      S('判断配合性质', [
+        xMin >= 0 ? 'Xmin ≥ 0，说明最紧状态仍有间隙，属于间隙配合。' :
+        xMax <= 0 ? 'Xmax ≤ 0，说明最松状态仍为过盈，属于过盈配合。' :
+        '两个极限值一正一负，说明可能出现间隙，也可能出现过盈，属于过渡配合。'
+      ], type ? `判定：${type}` : '', '实际选用还要结合装配方法、温升、载荷、同轴度和加工经济性；重要配合应核对完整公差标准。')
+    ];
+  });
+
+  attach('axial', v => {
+    const E = v.E * 1000;
+    const sigma = v.F * 1000 / v.A;
+    const eps = sigma / E;
+    const dL = sigma * v.L / E;
+    const steps = [
+      S('统一单位并计算应力', [
+        `F = ${f(v.F)} kN = ${f(v.F * 1000, 0)} N`,
+        `E = ${f(v.E)} GPa = ${f(E, 0)} MPa（N/mm²）`,
+        'σ = F/A'
+      ], `σ ≈ ${f(sigma)} MPa`),
+      S('计算应变与变形', [
+        `ε = σ/E = ${f(sigma)}/${f(E, 0)} = ${f(eps, 6)}`,
+        `ΔL = σL/E = ${f(sigma)}×${f(v.L, 0)}/${f(E, 0)}`
+      ], `ΔL ≈ ${f(dL, 4)} mm；ε ≈ ${f(eps * 1e6, 1)} με`)
+    ];
+    if (v.ys > 0) {
+      steps.push(S('屈服安全系数', [
+        'n = σs/σ',
+        `n = ${f(v.ys, 0)}/${f(sigma)}`
+      ], `n ≈ ${f(v.ys / sigma, 2)}`, '安全系数是否足够取决于材料、载荷性质和设计规范；受压杆还需额外校核失稳。'));
+    }
+    return steps;
+  });
+
+  attach('torsion', v => {
+    const Wt = Math.PI * v.d ** 3 / 16;
+    const Ip = Math.PI * v.d ** 4 / 32;
+    const tau = v.T * 1000 / Wt;
+    const phi = v.T * 1000 * v.L / (v.G * 1000 * Ip);
+    return [
+      S('计算圆截面几何量', [
+        `Wt = πd³/16 ≈ ${f(Wt, 1)} mm³`,
+        `Ip = πd⁴/32 ≈ ${f(Ip, 0)} mm⁴`
+      ]),
+      S('计算最大切应力', [
+        'τmax = T/Wt，T 需由 N·m 换算为 N·mm。',
+        `τmax = ${f(v.T * 1000, 0)}/${f(Wt, 1)}`
+      ], `τmax ≈ ${f(tau)} MPa`),
+      S('计算扭转角', [
+        'φ = TL/(GIp)，结果先为弧度。',
+        `φ ≈ ${f(phi, 5)} rad = ${f(phi * 180 / Math.PI, 3)}°`
+      ], `单位长度扭转角 ≈ ${f(phi * 1000 / v.L * 180 / Math.PI, 3)} °/m`, '适用于实心圆轴弹性扭转；阶梯轴、键槽、空心截面和弯扭组合需另行处理。')
+    ];
+  });
+
+  attach('column', v => {
+    const A = Math.PI * v.d ** 2 / 4;
+    const i = v.d / 4;
+    const lambda = v.mu * v.L * 1000 / i;
+    const sigmaCr = Math.PI ** 2 * v.E * 1000 / lambda ** 2;
+    const Fcr = sigmaCr * A / 1000;
+    return [
+      S('计算截面与回转半径', [
+        `A = πd²/4 ≈ ${f(A, 1)} mm²`,
+        `圆截面回转半径 i = d/4 = ${f(i, 2)} mm`
+      ]),
+      S('计算长细比', [
+        'λ = μL/i，L 需换算为 mm。',
+        `λ = ${f(v.mu, 1)}×${f(v.L * 1000, 0)}/${f(i, 2)}`
+      ], `λ ≈ ${f(lambda, 1)}`),
+      S('计算欧拉临界力', [
+        `σcr = π²E/λ² ≈ ${f(sigmaCr, 1)} MPa`,
+        `Fcr = σcrA/1000 ≈ ${f(Fcr, 1)} kN`
+      ], `稳定安全系数 ≈ ${f(Fcr / v.F, 2)}`, '欧拉公式只适用于大柔度弹性杆；中小柔度杆、非圆截面和偏心载荷不能直接套用。')
+    ];
+  });
+
+  attach('gearForce', v => {
+    const a = v.alpha * Math.PI / 180;
+    const Ft = 2 * v.T * 1000 / v.d1;
+    const Fr = Ft * Math.tan(a);
+    const Fn = Ft / Math.cos(a);
+    return [
+      S('计算圆周力', [
+        '转矩 T 换算为 N·mm：Ft = 2T/d1。',
+        `Ft = 2×${f(v.T * 1000, 0)}/${f(v.d1, 1)}`
+      ], `Ft ≈ ${f(Ft, 1)} N`),
+      S('分解径向力和法向力', [
+        `Fr = Ft·tanα = ${f(Ft, 1)}×tan(${f(v.alpha, 1)}°)`,
+        `Fn = Ft/cosα`
+      ], `Fr ≈ ${f(Fr, 1)} N；Fn ≈ ${f(Fn, 1)} N`, '适用于标准直齿圆柱齿轮且转矩作用在该齿轮上；斜齿轮存在轴向力，锥齿轮方向关系也不同。')
+    ];
+  });
+
+  attach('pumpPower', v => {
+    const q = v.Q / 3600;
+    const Pe = v.rho * 9.81 * q * v.H / 1000;
+    const shaft = Pe / v.eta;
+    return [
+      S('换算流量单位', [
+        `Q = ${f(v.Q, 1)} m³/h = ${f(q, 4)} m³/s`
+      ]),
+      S('计算有效水力功率', [
+        'Pe = ρgQH/1000',
+        `Pe = ${f(v.rho, 0)}×9.81×${f(q, 4)}×${f(v.H, 1)}/1000`
+      ], `Pe ≈ ${f(Pe, 2)} kW`),
+      S('计入泵效率和电机裕量', [
+        `泵轴功率 = Pe/η = ${f(Pe, 2)}/${f(v.eta, 2)}`,
+        '建议电机功率按约 1.15 倍轴功率初估。'
+      ], `轴功率 ≈ ${f(shaft, 2)} kW；电机初估 ≈ ${f(shaft * 1.15, 2)} kW`, '实际电机选型要匹配标准功率档、泵特性曲线、汽蚀余量、传动方式和启动条件。')
+    ];
+  });
+})();
